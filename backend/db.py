@@ -1,0 +1,159 @@
+"""Storage for isolated, temporary coaching pairs."""
+import os
+import time
+from uuid import uuid4
+
+from dotenv import load_dotenv
+from sqlalchemy import (
+    create_engine, Column, ForeignKey, Integer, String, Text, JSON, Boolean,
+    UniqueConstraint, CheckConstraint, event,
+)
+from sqlalchemy.orm import declarative_base, sessionmaker
+
+load_dotenv()
+Base = declarative_base()
+
+
+def uid():
+    return uuid4().hex
+
+
+def key():
+    return Column(String(32), primary_key=True, default=uid)
+
+
+def link(table):
+    return Column(ForeignKey(f"{table}.id", ondelete="CASCADE"), nullable=False, index=True)
+
+
+def now():
+    return int(time.time())
+
+
+class Pair(Base):
+    __tablename__ = "pairs"
+    id = key()
+    mode = Column(String, nullable=False)
+    consent = Column(Boolean, default=False)
+    eligible = Column(Boolean, default=True)
+    expires = Column(Integer, default=lambda: now() + 86400, index=True)
+    version = Column(Integer, default=1)
+    arm = Column(Integer, default=0)
+    __table_args__ = (CheckConstraint("mode in ('tour','independent','paired')"),)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = key()
+    pair = link("pairs")
+    role = Column(String, nullable=False)
+    __table_args__ = (UniqueConstraint("pair", "role"), CheckConstraint("role in ('learner','coach')"))
+
+
+class Token(Base):
+    __tablename__ = "access_tokens"
+    digest = Column(String(64), primary_key=True)
+    user = link("users")
+    scope = Column(String, nullable=False)
+
+
+class Blueprint(Base):
+    __tablename__ = "blueprints"
+    id = key()
+    pair = link("pairs")
+    version = Column(Integer, nullable=False)
+    policy = Column(JSON, nullable=False)
+    __table_args__ = (UniqueConstraint("pair", "version"),)
+
+
+class Attempt(Base):
+    __tablename__ = "attempts"
+    id = key()
+    pair = link("pairs")
+    seq = Column(Integer, nullable=False)
+    kind = Column(String, nullable=False)
+    case = Column(String, nullable=False)
+    source = Column(String, nullable=False)
+    state = Column(String, default="open")
+    __table_args__ = (UniqueConstraint("pair", "seq"),)
+
+
+class Draft(Base):
+    __tablename__ = "drafts"
+    id = key()
+    attempt = link("attempts")
+    version = Column(Integer, nullable=False)
+    body = Column(JSON, nullable=False)
+    created = Column(Integer, default=now)
+    __table_args__ = (UniqueConstraint("attempt", "version"), CheckConstraint("version in (1,2)"))
+
+
+class Evaluation(Base):
+    __tablename__ = "evaluations"
+    id = key()
+    draft = link("drafts")
+    status = Column(String, nullable=False)
+    scores = Column(JSON)
+    provider = Column(String)
+    model = Column(String)
+    rubric = Column(String, default="reasoning-1")
+    prompt = Column(String, default="classify-1")
+    updated = Column(Integer, default=now)
+    retries = Column(Integer, default=0)
+    __table_args__ = (UniqueConstraint("draft"),)
+
+
+class Disclosure(Base):
+    __tablename__ = "disclosures"
+    id = key()
+    attempt = link("attempts")
+    kind = Column(String, nullable=False)
+    version = Column(Integer, default=1)
+    payload = Column(JSON, nullable=False)
+    decision = Column(String, default="pending")
+    __table_args__ = (UniqueConstraint("attempt", "kind", "version"),)
+
+
+class Pin(Base):
+    __tablename__ = "pins"
+    id = key()
+    pair = link("pairs")
+    insight = link("disclosures")
+    tag = Column(String, nullable=False)
+    consumed = Column(String)
+
+
+class Assignment(Base):
+    __tablename__ = "card_assignments"
+    id = key()
+    attempt = link("attempts")
+    card = Column(String, nullable=False)
+    wording = Column(Text, nullable=False)
+    version = Column(Integer)
+    source = Column(String)
+    __table_args__ = (UniqueConstraint("attempt"),)
+
+
+def database_url():
+    url = os.getenv("DATABASE_URL", "sqlite:///./practice.db")
+    if os.getenv("RENDER") and not url.startswith("postgres"):
+        raise RuntimeError("Configure PostgreSQL before deploying")
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+def make_engine(url):
+    sqlite = url.startswith("sqlite")
+    options = {"check_same_thread": False} if sqlite else {"prepare_threshold": None}
+    engine = create_engine(url, pool_pre_ping=True, connect_args=options)
+    if sqlite:
+        @event.listens_for(engine, "connect")
+        def fk(conn, record):
+            conn.execute("PRAGMA foreign_keys=ON")
+    return engine
+
+
+engine = make_engine(database_url())
+Session = sessionmaker(engine, expire_on_commit=False)
