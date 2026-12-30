@@ -421,3 +421,14 @@ def retry(aid: str, authorization: str=Auth, db=DB):
     ev.retries+=1
     return evaluate(db,pair,user,a,d,ev)
 
+
+class Processing(Strict):
+    consent: Literal[True]
+
+
+@app.post("/api/consent")
+def consent(data: Processing, authorization: str=Auth, db=DB):
+    pair,user=identity(db,authorization,"learner",lock=True)
+    pair.consent=data.consent
+    db.commit()
+    return state(db,pair,user)
