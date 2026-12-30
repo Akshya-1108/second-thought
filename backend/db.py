@@ -1,12 +1,22 @@
 """Storage for isolated, temporary coaching pairs."""
+
 import os
 import time
 from uuid import uuid4
 
 from dotenv import load_dotenv
 from sqlalchemy import (
-    create_engine, Column, ForeignKey, Integer, String, Text, JSON, Boolean,
-    UniqueConstraint, CheckConstraint, event,
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    event,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -23,7 +33,9 @@ def key():
 
 
 def link(table):
-    return Column(ForeignKey(f"{table}.id", ondelete="CASCADE"), nullable=False, index=True)
+    return Column(
+        ForeignKey(f"{table}.id", ondelete="CASCADE"), nullable=False, index=True
+    )
 
 
 def now():
@@ -47,7 +59,10 @@ class User(Base):
     id = key()
     pair = link("pairs")
     role = Column(String, nullable=False)
-    __table_args__ = (UniqueConstraint("pair", "role"), CheckConstraint("role in ('learner','coach')"))
+    __table_args__ = (
+        UniqueConstraint("pair", "role"),
+        CheckConstraint("role in ('learner','coach')"),
+    )
 
 
 class Token(Base):
@@ -85,7 +100,10 @@ class Draft(Base):
     version = Column(Integer, nullable=False)
     body = Column(JSON, nullable=False)
     created = Column(Integer, default=now)
-    __table_args__ = (UniqueConstraint("attempt", "version"), CheckConstraint("version in (1,2)"))
+    __table_args__ = (
+        UniqueConstraint("attempt", "version"),
+        CheckConstraint("version in (1,2)"),
+    )
 
 
 class Evaluation(Base):
@@ -140,7 +158,7 @@ def database_url():
         raise RuntimeError("Configure PostgreSQL before deploying")
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
-            url = "postgresql+psycopg://" + url[len(prefix):]
+            url = "postgresql+psycopg://" + url[len(prefix) :]
     return url
 
 
@@ -149,9 +167,11 @@ def make_engine(url):
     options = {"check_same_thread": False} if sqlite else {"prepare_threshold": None}
     engine = create_engine(url, pool_pre_ping=True, connect_args=options)
     if sqlite:
+
         @event.listens_for(engine, "connect")
         def fk(conn, record):
             conn.execute("PRAGMA foreign_keys=ON")
+
     return engine
 
 
