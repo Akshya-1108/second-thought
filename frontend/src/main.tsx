@@ -5,53 +5,59 @@ import {
   ArrowLeftRight,
   ArrowLeft,
   Layers,
-  LockKeyhole,
   ChartNoAxesCombined,
   NotebookPen,
   Check,
-  PenLine,
   Flag,
   RefreshCw,
   CircleHelp,
-  EyeOff,
   X,
   ShieldCheck,
   ChevronRight,
   RotateCcw,
-  LoaderCircle,
   PlayCircle,
-  Lightbulb,
-  Compass,
   Target,
-  BookmarkCheck,
   ScanSearch,
   UserRound,
-  Ellipsis,
 } from "lucide-react";
-import { api, storeTokens, sum, method, example, labels } from "./api";
-import type { State, Mode, Body, Notice, Attempt } from "./api";
+import { api, storeTokens, sum, method } from "./api";
+import type { State, Mode, Body, Notice } from "./api";
+import { Reflect } from "./Reflect";
 import { Cards, Landscape } from "./Art";
 import { Coach, Progress } from "./Coach";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import "./reflect.css";
 
 type Task = () => Promise<State>;
 export type Run = (task: Task, message?: string, home?: boolean) => void;
 const media = import.meta.env.VITE_VIDEO_URL || "/walkthrough.mp4";
-const stepNames = ["Draft", "Reflect", "Compare"];
 
 async function fetchCurrent() {
   const s: State = await api("/me");
-  if (s.role === "learner" && !s.current)
+  if (s.role === "learner" && !s.current && s.mode === "independent")
     return api("/attempts", {
-      kind: s.mode === "independent" ? "pre" : "practice",
+      kind: "pre",
     });
   return s;
 }
 async function initialize(mode: Mode, consent: boolean) {
-  if (sessionStorage.owner) await api("/demo", undefined, "DELETE", true);
+  const backup =
+    mode === "independent" && sessionStorage.owner
+      ? JSON.stringify({
+          owner: sessionStorage.owner,
+          token: sessionStorage.token,
+        })
+      : sessionStorage.getItem("returnDemo");
+  if (sessionStorage.owner && mode === "tour")
+    await api("/demo", undefined, "DELETE", true);
   sessionStorage.clear();
+  if (backup && mode === "tour") {
+    storeTokens(JSON.parse(backup));
+    return fetchCurrent();
+  }
+  if (backup) sessionStorage.setItem("returnDemo", backup);
   storeTokens(await api("/demo", { mode, consent }));
   return fetchCurrent();
 }
@@ -64,6 +70,7 @@ function App() {
   const [dialog, show] = useState(""),
     [note, tell] = useState(""),
     [code, enter] = useState("");
+  const [pairedAssessment, setPairedAssessment] = useState(false);
   const [pairKeys, keys] = useState<Body>({});
   const [provider, prov] = useState(""),
     [slow, delay] = useState(false);
@@ -84,6 +91,7 @@ function App() {
       }
     } catch (e) {
       fail((e as Error).message);
+      window.scrollTo(0, 0);
       show("");
     } finally {
       wait(false);
@@ -105,6 +113,7 @@ function App() {
     else {
       modal.current?.close();
       keys({});
+      setPairedAssessment(false);
       enter("");
     }
   }, [dialog]);
@@ -114,7 +123,11 @@ function App() {
     return () => clearTimeout(timer);
   }, [note]);
   useEffect(() => {
-    if (!busy && s?.current?.state === "pending") {
+    if (
+      !busy &&
+      (s?.current?.state === "pending" ||
+        s?.reflections?.some((r) => r.state === "pending"))
+    ) {
       const t = setTimeout(() => run(fetchCurrent), 4000);
       return () => clearTimeout(t);
     }
@@ -125,7 +138,7 @@ function App() {
     go(p);
     window.scrollTo(0, 0);
   };
-  const start = (mode: Mode) => run(() => initialize(mode, true), "", true);
+  const start = (mode: Mode) => run(() => initialize(mode, false), "", true);
   const swap = () =>
     run(
       async () => {
@@ -143,8 +156,7 @@ function App() {
       true,
     );
   const confirm = () => {
-    if (dialog === "process") start("tour");
-    else if (dialog === "switch") swap();
+    if (dialog === "switch") swap();
     else if (dialog === "test") start("independent");
     else start("tour");
   };
@@ -266,14 +278,18 @@ function App() {
             ) : (
               <>
                 <div hidden={page !== "home"}>
-                  <Workbench
-                    s={s}
-                    key={s.current?.id}
-                    run={run}
-                    show={show}
-                    busy={busy}
-                    nav={nav}
-                  />
+                  {s.mode === "independent" &&
+                  !(s.current?.kind === "pre" && s.current.state === "done") ? (
+                    <Assessment
+                      s={s}
+                      run={run}
+                      show={show}
+                      key={s.current?.id}
+                      busy={busy}
+                    />
+                  ) : (
+                    <Reflect s={s} run={run} busy={busy} />
+                  )}
                 </div>
                 {page === "other" && <Progress s={s} show={show} nav={nav} />}
               </>
@@ -304,7 +320,7 @@ function App() {
               {owner && (
                 <button onClick={() => show("reset")}>
                   <RotateCcw />
-                  Reset demo
+                  {s.mode === "independent" ? "Leave assessment" : "Reset demo"}
                 </button>
               )}
             </div>
@@ -319,9 +335,9 @@ function App() {
           <>
             <h2>Explore Second Thought</h2>
             <p>
-              A coach picks the practice goals and approves the questions. As
-              the learner, revise your reasoning and choose what to share. Use
-              fictional information only.
+              A coach picks the practice goals and approves the questions. Start
+              with your own words, reflect on up to three questions and choose
+              what to share. Use fictional information only.
             </p>
             <p className="small">
               Demo access expires after 24 hours. Expired records are removed on
@@ -330,7 +346,7 @@ function App() {
             </p>
             <p className="small">
               {provider === "rules"
-                ? "Practice mode uses keyword cues, not AI. Only fictional examples should be entered."
+                ? "This demo uses keyword cues and extracts sentences from your text. It can miss context."
                 : "Analysis uses " +
                   method(provider) +
                   ". Decline processing by viewing the recorded example instead."}
@@ -340,7 +356,7 @@ function App() {
                 <PlayCircle />
                 Watch walkthrough <ChevronRight />
               </a>
-              {owner && (
+              {owner && s?.mode !== "independent" && (
                 <button onClick={() => show("test")}>
                   <ScanSearch />
                   Try an independent assessment
@@ -360,7 +376,9 @@ function App() {
               {owner ? (
                 <button onClick={() => show("reset")}>
                   <RotateCcw />
-                  Reset this demo
+                  {s?.mode === "independent"
+                    ? "Leave assessment"
+                    : "Reset this demo"}
                   <ChevronRight />
                 </button>
               ) : (
@@ -384,13 +402,28 @@ function App() {
               opens only its own role for 24 hours. Use fictional examples and
               separate windows for each tester.
             </p>
+            {!pairKeys.coach && (
+              <label className="checkrow small mb-4">
+                <input
+                  type="checkbox"
+                  checked={pairedAssessment}
+                  onChange={(e) => setPairedAssessment(e.target.checked)}
+                />
+                Include two independent cases around one reflection
+              </label>
+            )}
             {!pairKeys.coach ? (
               <button
                 disabled={busy}
                 className="primary"
                 onClick={async () => {
                   try {
-                    keys(await api("/pairs", {}));
+                    keys(
+                      await api(
+                        "/pairs" + (pairedAssessment ? "?assessment=true" : ""),
+                        {},
+                      ),
+                    );
                   } catch {
                     show("");
                     fail("Could not start the paired test. Please retry.");
@@ -464,7 +497,10 @@ function App() {
               {
                 {
                   switch: "Leave independent mode?",
-                  reset: "Start a fresh demo?",
+                  reset:
+                    s?.mode === "independent"
+                      ? "Return to your demo?"
+                      : "Start a fresh demo?",
                   test: "Independent assessment",
                   process: "Before your first draft",
                 }[dialog]
@@ -474,8 +510,10 @@ function App() {
               {dialog === "switch"
                 ? "You can continue as a coach, but the results will be labelled as a demonstration."
                 : dialog === "test"
-                  ? "Start a clean workspace with two unfamiliar cases and one guided practice round. This replaces your current demo. No example answers or hints appear during the checks."
-                  : "This creates a fresh fictional pair and deletes this demo’s saved work."}
+                  ? "Start a clean workspace with two unfamiliar cases and one guided practice round. Your original demo will be saved in this tab. No example answers or hints appear during the checks."
+                  : s?.mode === "independent"
+                    ? "Leaving deletes this assessment and its scores. Your previous demo will reopen."
+                    : "This creates a fresh fictional pair and deletes this demo’s saved work."}
             </p>
             {dialog !== "switch" && (
               <p className="small">
@@ -484,7 +522,7 @@ function App() {
                   : "Your fictional responses will be processed by " +
                     method(provider) +
                     "."}{" "}
-                Only approved insights and scores reach the coach.
+                Reports, transcripts and scores each need separate approval.
               </p>
             )}
             <div className="row mt-6">
@@ -496,7 +534,9 @@ function App() {
                   ? "Switch roles"
                   : dialog === "test"
                     ? "Begin assessment"
-                    : "Start over"}
+                    : s?.mode === "independent"
+                      ? "Return to demo"
+                      : "Start over"}
               </button>
             </div>
           </>
@@ -506,336 +546,121 @@ function App() {
   );
 }
 
-function Workbench({
+function Assessment({
   s,
   run,
-  busy,
   show,
-  nav,
+  busy,
 }: {
   s: State;
   run: Run;
+  show: (v: string) => void;
   busy: boolean;
-  show: (d: string) => void;
-  nav: (p: string) => void;
 }) {
   const a = s.current!,
-    tour = s.mode === "tour",
-    practice = a.kind === "practice";
-  const [form, update] = useState<Body>(
-    a.drafts.at(-1) || (tour && a.seq === 3 ? { ...example } : {}),
-  );
-  const [consent, allow] = useState(s.consent);
-  const done = a.state === "done",
-    revise = a.state === "revise",
-    step = done ? 2 : revise ? 1 : 0;
-  const keys = practice ? ["claim", "reason", "risk"] : ["answer"];
-  const begin = (kind: string) =>
-    run(() => api("/attempts", { kind }), "", true);
-  const isAI = s.provider !== "rules";
-  const active = ["open", "revise"].includes(a.state);
-  const insight = a.disclosures.find((d) => d.kind === "insight"),
+    pre = a.kind === "pre",
     result = a.disclosures.find((d) => d.kind === "result");
-  const submit = () =>
-    run(
-      async () => {
-        if (!s.consent && isAI) await api("/consent", { consent: true });
-        return api("/attempts/" + a.id + "/drafts", {
-          version: revise ? 2 : 1,
-          body: form,
-        });
-      },
-      "",
-      true,
-    );
+  const [text, set] = useState(""),
+    [allow, consent] = useState(s.consent || s.provider === "rules");
   return (
     <>
       <div className="title">
-        <div className="row">
-          <h1>
-            {practice
-              ? done
-                ? "Thought diff"
-                : "Thought workbench"
-              : a.kind === "pre"
-                ? "First assessment"
-                : "Final assessment"}
-          </h1>
-          <span className="badge">
-            {tour
-              ? "Session " + String(a.seq).padStart(2, "0")
-              : s.mode === "paired"
-                ? "Paired test"
-                : "Step " + a.seq + " of 3"}
-          </span>
-        </div>
-        {practice && (
-          <div className="steps">
-            {stepNames.map((v, i) => (
-              <React.Fragment key={v}>
-                {i !== 0 && <b />}
-                <span className={i <= step ? "on" : ""}>
-                  <i>{i < step ? <Check /> : i + 1}</i>
-                  {v}
-                </span>
-              </React.Fragment>
-            ))}
-          </div>
-        )}
+        <h1>{pre ? "First assessment" : "Final assessment"}</h1>
+        <span className="badge">Independent · No hints</span>
       </div>
       <div className="scenario">
         <Landscape />
         <div>
-          <div className="eyebrow">
-            <Flag /> {practice ? "Practice scenario" : "Independent case"}
-          </div>
+          <span className="eyebrow">
+            <Flag />
+            Independent case
+          </span>
           <h2>{a.case[0]}</h2>
           <p>{a.case[1]}</p>
         </div>
       </div>
-      {active ? (
-        <div className={practice ? "columns" : "solo"}>
-          <section className="panel editor">
-            <div className="row between">
-              <h3>
-                <PenLine />
-                {practice
-                  ? revise
-                    ? "Revise your argument"
-                    : "Your argument"
-                  : "Your decision"}
-              </h3>
-              {tour && a.seq === 3 && !revise && (
-                <button
-                  className="subtle"
-                  onClick={() =>
-                    update(
-                      Object.values(form).some(Boolean) ? {} : { ...example },
-                    )
-                  }
-                >
-                  {Object.values(form).some(Boolean)
-                    ? "Clear example"
-                    : "Load example"}
-                </button>
-              )}
-            </div>
-            {revise && (
-              <p className="hint">
-                Your first draft is saved. Edit any field or keep your decision
-                and strengthen the reason.
-              </p>
-            )}
-            {keys.map((k, i) => (
-              <label className="field" key={k}>
-                <span>
-                  {practice && <i>{i + 1}</i>}
-                  {labels[k]}
-                </span>
-                <textarea
-                  aria-label={labels[k]}
-                  rows={practice ? 2 : 6}
-                  maxLength={practice ? 500 : 1200}
-                  value={form[k] || ""}
-                  onChange={(e) => update({ ...form, [k]: e.target.value })}
-                  placeholder={
-                    practice
-                      ? [
-                          "What would you do?",
-                          "What supports your decision?",
-                          "Describe a possible downside.",
-                        ][i]
-                      : "Write your response here."
-                  }
-                />
-              </label>
-            ))}
-            {!s.consent && isAI && (
-              <label className="checkrow small">
+      <section className="panel grid gap-4">
+        {a.state === "open" ? (
+          <>
+            <h3>Your decision</h3>
+            <p className="hint">
+              Write freely. Your response locks when saved. Both scores appear
+              after the final case.
+            </p>
+            <textarea
+              rows={6}
+              aria-label="Your decision"
+              placeholder="What would you decide, and why?"
+              maxLength={1200}
+              value={text}
+              onChange={(e) => set(e.target.value)}
+            />
+            {s.provider !== "rules" && !s.consent && (
+              <label className="checkrow">
                 <input
                   type="checkbox"
-                  checked={consent}
-                  onChange={(e) => allow(e.target.checked)}
-                />
-                I agree to {method(s.provider)} processing this fictional draft.
-                I can still keep it private from my coach.
+                  checked={allow}
+                  onChange={(e) => consent(e.target.checked)}
+                />{" "}
+                I agree to {method(s.provider)} processing my fictional
+                responses for this run.
               </label>
             )}
-            {!revise && (
-              <p className="small muted mt-3">
-                Use fictional details only.{" "}
-                {s.provider === "rules"
-                  ? "This demo uses word cues, not AI."
-                  : ""}
-              </p>
-            )}
-            <div className="row between endform">
-              <span className="small muted row">
-                <LockKeyhole />
-                Private by default
-              </span>
+            <div>
               <button
                 className="primary"
-                disabled={
-                  busy ||
-                  (!consent && isAI) ||
-                  keys.some((k) => !form[k]?.trim())
-                }
-                onClick={submit}
-              >
-                {busy ? (
-                  <>
-                    <LoaderCircle className="spin" />
-                    Checking…
-                  </>
-                ) : (
-                  <>
-                    {practice
-                      ? revise
-                        ? "Compare drafts"
-                        : "Save first draft"
-                      : "Save response"}{" "}
-                    <ArrowRight />
-                  </>
-                )}
-              </button>
-            </div>
-          </section>
-          {practice && (
-            <aside>
-              <section className={"panel puzzle " + (revise ? "unlocked" : "")}>
-                <div className="row between">
-                  <h3>
-                    <Layers />
-                    Puzzle card
-                  </h3>
-                  {!revise ? (
-                    <span className="lock">
-                      <LockKeyhole />
-                      Locked
-                    </span>
-                  ) : (
-                    <span className="lock">
-                      <Check />
-                      Approved
-                    </span>
-                  )}
-                </div>
-                {!revise ? (
-                  <div className="cardbody">
-                    <Cards />
-                    <h4>One question at a time</h4>
-                    <p>
-                      Save your first draft to reveal a question your coach has
-                      approved.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="question">
-                    <div className="eyebrow">
-                      <Lightbulb />
-                      {a.card?.title}
-                    </div>
-                    <h2>{a.card?.text}</h2>
-                  </div>
-                )}
-                <div className="cardfoot">
-                  <ShieldCheck />
-                  Coach-approved exercise
-                </div>
-              </section>
-              {insight ? (
-                <Disclosure d={insight} run={run} />
-              ) : (
-                <div className="asidecopy">
-                  <EyeOff />
-                  <p>
-                    <strong>You control what’s shared</strong>Your coach sees
-                    only the insights and scores you approve. Your drafts stay
-                    private.
-                  </p>
-                </div>
-              )}
-            </aside>
-          )}
-        </div>
-      ) : done ? (
-        <div className="grid gap-5">
-          {practice ? (
-            <Diff a={a} />
-          ) : (
-            <section className="panel">
-              <h2>
-                {a.kind === "pre"
-                  ? "First response saved"
-                  : "Independent comparison"}
-              </h2>
-              <p>
-                {a.kind === "pre"
-                  ? "Your response is locked. You’ll see both scores after the final case."
-                  : !s.eligible
-                    ? "Practice only. The coach view was opened during this run."
-                    : "Two different cases, both answered without puzzle cards. One change does not establish lasting growth."}
-              </p>
-              {result && <Scores d={result} />}
-            </section>
-          )}
-          <div className="sharegrid">
-            {insight && <Disclosure d={insight} run={run} />}
-            {result && <Disclosure d={result} run={run} />}
-          </div>
-          {a.kind !== "pre" && !result && (
-            <p>Scores are not comparable for this run.</p>
-          )}
-          <div className="row between">
-            <button className="outline" onClick={() => nav("other")}>
-              <ChartNoAxesCombined />
-              View progress
-            </button>
-            {s.mode === "independent" && a.kind === "post" ? (
-              <button className="primary" onClick={() => show("reset")}>
-                Back to demo <ArrowRight />
-              </button>
-            ) : (
-              <button
-                className="primary"
+                disabled={!allow || !text.trim()}
                 onClick={() =>
-                  begin(
-                    s.mode === "independent" && practice ? "post" : "practice",
+                  run(
+                    async () => {
+                      if (!s.consent && s.provider !== "rules")
+                        await api("/consent", { consent: true });
+                      return api("/attempts/" + a.id + "/drafts", {
+                        version: 1,
+                        body: { answer: text },
+                      });
+                    },
+                    "",
+                    true,
                   )
                 }
               >
-                {s.mode === "independent" && practice
-                  ? "Final assessment"
-                  : "Next practice"}
+                {busy ? "Checking…" : "Save response"}
                 <ArrowRight />
               </button>
+            </div>
+          </>
+        ) : a.state === "done" ? (
+          <>
+            <h2>Independent comparison</h2>
+            <p>
+              {!s.eligible
+                ? "Demo only. The coach view was opened during this run."
+                : "Both responses were locked before scoring was shown."}
+            </p>
+            {result ? (
+              <>
+                <Scores d={result} />
+                <Disclosure d={result} run={run} />
+              </>
+            ) : (
+              <p>Different scoring methods prevent comparison.</p>
             )}
-          </div>
-        </div>
-      ) : (
-        <section className="panel grid gap-4">
-          <h2>
-            {
-              {
-                pending: "Checking your draft…",
-                unavailable: "Feedback unavailable",
-                blocked: "Let’s pause this exercise",
-                outside: "Try a different example",
-              }[a.state]
-            }
-          </h2>
-          <p>
-            {a.state === "blocked"
-              ? "This workbench is for fictional decisions. This entry will not be coached or sent to a coach. This demo is not monitored."
-              : a.state === "outside"
-                ? "This response falls outside the supported case. No feedback or score was generated."
-                : "Your draft is saved. Missing scores are excluded from comparisons."}
-          </p>
-          {a.drafts.length === 2 && a.state === "unavailable" && <Diff a={a} />}
-          {insight && <Disclosure d={insight} run={run} />}
-          <div className="row">
-            {["unavailable", "pending"].includes(a.state) && (
+          </>
+        ) : (
+          <>
+            <h3>
+              {a.state === "pending"
+                ? "Checking your response…"
+                : a.state === "unavailable"
+                  ? "Scoring unavailable"
+                  : "This case has paused"}
+            </h3>
+            <p>
+              This demo is for fictional cases. Your answer stays private. No
+              coach monitors this exercise.
+            </p>
+            {["pending", "unavailable"].includes(a.state) && (
               <button
                 className="primary"
                 onClick={() =>
@@ -845,55 +670,21 @@ function Workbench({
                 Retry analysis
               </button>
             )}
-            {s.mode !== "independent" &&
-            ["outside", "blocked"].includes(a.state) ? (
-              <button className="outline" onClick={() => begin("practice")}>
-                Try another case
-              </button>
-            ) : (
-              sessionStorage.owner && (
-                <button className="outline" onClick={() => show("reset")}>
-                  Reset demo
-                </button>
-              )
-            )}
-          </div>
-        </section>
-      )}
+          </>
+        )}
+        <div>
+          {sessionStorage.owner ? (
+            <button className="outline" onClick={() => show("reset")}>
+              Back to demo
+            </button>
+          ) : (
+            <button className="outline" onClick={() => show("menu")}>
+              Paired test options
+            </button>
+          )}
+        </div>
+      </section>
     </>
-  );
-}
-function Diff({ a }: { a: Attempt }) {
-  return (
-    <section className="panel">
-      <h3>
-        <Layers />
-        How your argument changed
-      </h3>
-      {Object.keys(labels)
-        .slice(0, 3)
-        .map((k) => (
-          <div className="diff" key={k}>
-            <div className="row between">
-              <strong>{labels[k]}</strong>
-              <span className="badge">
-                {a.drafts[0][k] === a.drafts[1][k] ? "Unchanged" : "Revised"}
-              </span>
-            </div>
-            <div>
-              {a.drafts.map((v, i) => (
-                <p key={i}>
-                  <b>{i ? "V2 · REVISION" : "V1 · FIRST DRAFT"}</b>
-                  {v[k]}
-                </p>
-              ))}
-            </div>
-          </div>
-        ))}
-      {a.disclosures.map(
-        (d) => d.kind === "result" && <Scores key={d.id} d={d} />,
-      )}
-    </section>
   );
 }
 export function Scores({ d }: { d: Notice }) {
@@ -950,7 +741,9 @@ function Disclosure({ d, run }: { d: Notice; run: Run }) {
         ? "Shared with your coach"
         : decision === "private"
           ? "Kept private"
-          : "New wording ready",
+          : decision === "revoke"
+            ? "Score access removed"
+            : "New wording ready",
     );
   const insight = d.kind === "insight";
   return (
@@ -989,7 +782,16 @@ function Disclosure({ d, run }: { d: Notice; run: Run }) {
         </div>
       ) : (
         <span className="badge">
-          {d.decision === "approved" ? "Shared with coach" : "Kept private"}
+          {d.decision === "approved" ? (
+            <>
+              Shared with coach{" "}
+              <button className="subtle" onClick={() => choose("revoke")}>
+                Revoke scores
+              </button>
+            </>
+          ) : (
+            "Kept private"
+          )}
         </span>
       )}
     </section>

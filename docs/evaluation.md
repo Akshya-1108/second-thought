@@ -1,4 +1,12 @@
-# Reasoning score check
+# How V2 was checked
+
+A local Qwen 2.5 7B test used three stages of a fictional job decision. The first prompt classified all three inputs as outside scope. After a revision with an explicit supported example, the model accepted all three. In the first turn, it selected the exact sentence “A bigger company will give me more chances to learn.” The recording shows a second run with a two-question limit and an approved gentle strategy.
+
+The model also misread a request to prioritise risks as an assumption check. The app flags conflicts with explicit skill cues for review and keeps the strategy inactive until a coach approves the settings. A flag is a prompt to check, never a guarantee. The test set is too small for accuracy estimates.
+
+The automated checks cover distinct role permissions, independent report and transcript grants, withdrawal, source pin removal, stale requests, model errors, invalid quote IDs, three-turn limits, note approval, disclosure of assessment scores and blocked inputs. Local browser checks used fictional examples and separate profiles. No human study has been conducted.
+
+## Earlier assessment rubric smoke test
 
 This is a developer smoke test with six authored examples. The example answers and target ratings were drafted with AI assistance before running the model. They are neither independent human annotations nor evidence that a learner improved.
 

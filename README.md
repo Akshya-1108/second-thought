@@ -1,18 +1,19 @@
 # Second Thought
 
-[Try the workbench](https://second-thought-workbench.onrender.com) · [Watch the 96-second local AI walkthrough](https://second-thought-workbench.onrender.com/walkthrough.mp4) · [Read the one-page rationale](docs/writeup.pdf)
+[Try the workbench](https://second-thought-workbench.onrender.com) · [Watch the local AI walkthrough](https://second-thought-workbench.onrender.com/walkthrough.mp4) · [Read the one-page rationale](docs/writeup.pdf)
 
 A coach can change the question that a learner encounters without sending a message. The learner owns the draft and can practise without sharing it. This is a fictional reasoning exercise for a take-home assignment. Use invented examples only. It is not monitored or intended for personal or clinical disclosures.
 
 ## Try it in two minutes
 
-1. Choose **Switch to coach**. The two sample sessions are fixtures. Pin **Missing alternative** on the first shared insight.
-2. Switch back to the learner. Save the example argument about shorter meetings. The saved first draft stays locked. The pin selects **Steelman the Opposite** once.
-3. Keep the insight private. Change the reason to consider whether the tasks were easier. Suggest comparing matched weeks. Choose **Compare drafts**.
-4. Share only the scores. Switch to coach and check that neither draft nor the withheld insight appears.
-5. Open **Progress** as the learner to try a separate independent assessment. It replaces the current tour. Answer two different cases around a practice session. Both scores stay hidden until the second answer is locked.
+1. Choose **Try an example** and **Start reflecting**. The learner starts with one free-form thought. The first card pairs a sentence about learning faster with a question about assumptions.
+2. Try the example response, then continue. Each follow-up can draw on the previous answer. Choose **Finish early** at the next question to jump to a private draft summary.
+3. Check the wording, correct it if needed and **Confirm summary**. Compare the original thought with the confirmed version. Preview and share only the pattern report.
+4. **Switch to coach → View report**. There is no transcript yet. Pin the report to **Evidence Check** for the next relevant reflection. Switch back. Share the transcript separately to make exact passages available.
+5. Start a **New reflection** with the original example. The pin brings the evidence question forward. To test the slower coaching loop, open **Add private note** as coach. Try “Explore other perspectives gently for three sessions.” Check the suggested settings before approving them.
+6. **Progress → Independent assessment** opens two different cases with guided practice in between, in a separate workspace. Both scores stay hidden until the second answer locks. Leaving the solo assessment deletes that assessment and returns to the saved tour.
 
-For a two-person test, open **How it works → Set up a two-person test**. A facilitator gives each participant a different private code. In separate tabs, open **How it works → Join with a role code**. Assigned sessions have no role switch. Use **Refresh** to pick up new activity. Codes are bearer credentials. Do not put them in a URL or public message.
+For a two-person test, open **How it works → Set up a two-person test**. Check **Include two independent cases** to run a matched assessment instead of open practice. A facilitator gives each participant a different private code. In separate browser profiles, open **How it works → Join with a role code**. Each code opens only one role. Use **Refresh** for the latest permissions. Codes are bearer credentials. Keep them out of URLs and public messages.
 
 ## What runs where
 
@@ -25,7 +26,7 @@ For a two-person test, open **How it works → Set up a two-person test**. A fac
 | Recorded demo | Actual local Ollama inference with Qwen 2.5 7B on fictional input. The captioned capture shortens waits. |
 | Optional hosted inference | Workers AI adapter with server-only credentials. Contract tested with a mocked response. No live Cloudflare result is claimed. |
 
-The public rules mode illustrates the interactions, including permissions and progress. It cannot evaluate semantic quality. The sample sessions and recorded score change are examples, not participant outcomes. Free hosting can take about a minute to wake up. The static site and MP4 remain accessible during startup.
+The public rules mode illustrates the interactions, including permissions and progress. It cannot evaluate semantic quality. The two sample scores are fixtures. No participant outcomes are claimed. Free hosting can take about a minute to wake up. The static site and MP4 remain accessible during startup.
 
 ## Run locally
 
@@ -65,13 +66,17 @@ Open [localhost:5173](http://localhost:5173). The Vite dev proxy sends /api requ
 
 ## Design and safeguards
 
-**Coach authority.** A versioned Blueprint sets the active habits, allowed card types, approved wording and default. A single compatible pin outranks model choice. A conflicting pin waits. The server checks the active policy again after inference, selects only an approved ID and stores the exact wording. New cards require a library revision. There is no free-form coach text or message relay.
+**Coach authority.** A versioned blueprint sets the habits, permitted questions, tone and cap. The server checks the policy again after inference. Relevant diagnostic pins outrank approved note strategies, followed by the selector and the blueprint fallback. Within each group high priority wins. A guide applies once per reflection, for one, three or unlimited relevant sessions. Pause and resume preserve the budget. Usage counts stay private because a change could reveal a withheld reflection. The coach sees whether a guide is enabled, without a remaining-use counter.
 
-**Privacy.** The model labels a pattern. The learner sees a vetted phrase linked to that label and can reword, share or keep it private. Rewording changes the template, not the assessment. Scores have a separate approval. The coach receives approved snapshots, never a raw draft. Role switching is reserved for isolated solo demos. Role credentials are scoped to the pair and hashed at rest. Access expires after 24 hours. Expired records are purged on subsequent demo creation. Reset deletes the solo demo. Data is stored for demo operation and is not end-to-end encrypted.
+**AI boundaries.** The model picks IDs for a template, a learner sentence and summary highlights. FastAPI accepts a short complete sentence only from the latest learner text. If the reference fails verification, only the question appears. The summary is extractive so uncertainty stays in the learner’s words. The learner can correct it before confirmation. The report describes the broad topic, habits practised and a possible remaining gap. Private summary edits never become report text. A separate note interpreter maps coach observations to fixed settings. It cannot send its own wording to learners. The coach can edit, approve or discard a proposal.
 
-**Failure behaviour.** Drafts are saved before analysis. Duplicate versions cannot overwrite one another. Missing or unparseable results have no score. Unsupported cases receive no card. The learner can choose to share a category only. Sensitive or uncertain inputs pause the exercise. The preliminary checks and AI boundary can miss cases. This is not a crisis service. A production launch would require specialist review, stronger abuse protection, formal retention controls, reliable identity verification and independent safety testing.
+**Permission boundaries.** A report, an entire read-only transcript and an independent score are different permissions. Reflections start private. Sharing uses fixed snapshots. A learner can revoke access and remove any pins based on the withdrawn item or delete a reflection. Revocation changes future reads. It cannot remove prior copies, a previous question or a coach’s independent notes. Only the solo tour can switch roles. Pair credentials are hashed at rest. Access expires after 24 hours. New workspace creation purges expired records. This prototype uses server storage and has no end-to-end encryption.
 
-**Measurement.** Guided revision, first drafts and independent transfer are different. Scores use facts versus assumptions, plausible alternatives and uncertainty, 0–2 each. Samples, repeated cases and tour results are excluded from fresh baseline trends. Independent runs use a randomly ordered pair of unseen cases. Going to coach before both responses are locked makes the comparison illustrative. Read the [scoring check and its limitations](docs/evaluation.md).
+**Processing.** The demo requests separate permission before sending fictional learner responses or a coach note to the configured AI provider. The rules demo does not call a model. Optional English dictation depends on [browser support](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition). The browser may send audio to its speech service. The app accepts only reviewed text. Use typing if speech is unavailable.
+
+**Failures.** A response commits before inference. A request ID, revision check, database constraints and per-pair locks protect against repeats. Stale writes require a refresh. A timeout or malformed model response offers bounded retries. Sensitive, uncertain and out-of-scope entries pause without a coaching question, score or automatic notification. Text filters and small models can miss cases. This is a fictional practice demo with no live clinical review. Production would need specialist safety review, stronger authentication, retention controls and independent testing.
+
+**Measurement.** The thought diff illustrates guided revision. Independent runs randomise two unfamiliar cases around one free-form reflection. The rubric covers facts versus assumptions, alternatives and uncertainty, each out of two. Scoring requires matching model, prompt and rubric versions. Opening the solo coach view before both answers lock marks the run as illustrative. Personal reflections are never scored. Read the [scoring check and limitations](docs/evaluation.md).
 
 ## Verification
 
@@ -86,9 +91,11 @@ Run `python -m pytest -q` in backend with the environment active and `npm run bu
 
 ## Source guide
 
-- backend/main.py contains the API, scoped access checks, transactions and disclosure flow.
+- backend/main.py and backend/access.py handle roles, assessments and score sharing.
+- backend/reflections.py owns the V2 lifecycle, blueprint enforcement, pins, permissions and note approval.
+- backend/reflection_ai.py owns structured prompts, the template library, sentence verification and the transparent rules provider.
 - backend/policy.py owns the approved library, scenarios and card selection rules.
 - backend/intelligence.py contains boundary screening, the score rubric and provider adapters.
 - backend/db.py and backend/migrations/ define storage and constraints.
-- frontend/src/main.tsx and Coach.tsx contain the workbench, comparison, dashboard and Blueprint.
+- frontend/src/main.tsx handles access and independent checks. Reflect.tsx, Coach.tsx and Guidance.tsx implement the learner and coach views.
 - frontend/src/Art.tsx contains the original scene and puzzle-card illustrations.

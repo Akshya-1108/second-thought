@@ -2,12 +2,9 @@ import React, { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  Bookmark,
   Check,
   ClipboardCheck,
   EyeOff,
-  Flag,
-  Layers,
   LockKeyhole,
   Pin,
   ScanSearch,
@@ -16,9 +13,10 @@ import {
   Target,
   TrendingUp,
 } from "lucide-react";
-import type { State, Notice } from "./api";
+import type { State } from "./api";
 import type { Run } from "./main";
 import { api, method, sum } from "./api";
+import { SharedSessions, Guidance } from "./Guidance";
 import { Scores } from "./main";
 
 type Nav = (p: string) => void;
@@ -33,9 +31,7 @@ export function Coach({
   page: string;
   nav: Nav;
 }) {
-  const insights = s.entries.filter((x) => x.kind === "insight");
-  const [open, expand] = useState(""),
-    [choice, choose] = useState("");
+  const active = s.guides?.filter((g) => g.status === "active") || [];
   if (page !== "home")
     return <Blueprint key={s.version} s={s} run={run} nav={nav} />;
   return (
@@ -69,114 +65,24 @@ export function Coach({
           </p>
         </div>
         <div>
-          <b>Next priority</b>
+          <b>Guidance</b>
           <p>
-            {s.pin
-              ? s.catalog[s.pin.tag][0] +
-                (s.policy.target_habits.includes(s.pin.tag)
-                  ? " · Pinned"
-                  : " · Paused")
-              : "No pin yet"}
+            {active.length
+              ? active.length +
+                " enabled · " +
+                (s.policy.max_questions || 3) +
+                " questions max"
+              : "Blueprint only"}
           </p>
         </div>
       </div>
       <div className="columns mt-5">
         <div className="grid gap-5">
+          <SharedSessions s={s} run={run} />
           <History s={s} />
-          <section className="panel">
-            <h3>
-              <Layers />
-              Shared insights
-            </h3>
-            <p className="hint">
-              Pin a priority to guide the next eligible draft. Only one pin can
-              be active.
-            </p>
-            {!insights.length && (
-              <p className="empty">No insights shared yet.</p>
-            )}
-            {insights.map((d) => (
-              <div className="insight" key={d.id}>
-                <div className="row between">
-                  <span className="eyebrow">
-                    {d.source === "sample"
-                      ? "Sample insight"
-                      : "Approved insight"}
-                  </span>
-                  {s.pin?.insight === d.id && (
-                    <span className="badge">
-                      <Pin />
-                      Pinned
-                    </span>
-                  )}
-                </div>
-                <p>{d.summary}</p>
-                {open !== d.id ? (
-                  <button
-                    className="subtle"
-                    onClick={() => {
-                      expand(d.id);
-                      choose(
-                        s.catalog[d.pattern]
-                          ? d.pattern
-                          : s.policy.default_card_id,
-                      );
-                    }}
-                  >
-                    <Pin />
-                    {s.pin?.insight === d.id ? "Change pin" : "Pin a priority"}
-                  </button>
-                ) : (
-                  <div className="grid gap-3">
-                    <label>
-                      Reasoning gap
-                      <select
-                        value={choice}
-                        onChange={(e) => choose(e.target.value)}
-                      >
-                        {Object.entries(s.catalog).map(([k, v]) => (
-                          <option key={k} value={k}>
-                            {v[2]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <p className="small">
-                      {s.policy.target_habits.includes(choice)
-                        ? "Next eligible exercise: " + s.catalog[choice][0]
-                        : "This pin will wait until the blueprint allows " +
-                          s.catalog[choice][0] +
-                          "."}
-                    </p>
-                    <div className="row">
-                      <button
-                        className="primary"
-                        onClick={() =>
-                          run(async () => {
-                            const st = await api("/coach/pins", {
-                              insight_id: d.id,
-                              tag: choice,
-                              replace: !!s.pin,
-                            });
-                            expand("");
-                            return st;
-                          }, "Priority saved")
-                        }
-                      >
-                        <Pin />
-                        {s.pin ? "Replace pin" : "Save pin"}
-                      </button>
-                      <button className="subtle" onClick={() => expand("")}>
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </section>
         </div>
         <aside>
+          <Guidance s={s} run={run} />
           <section className="panel">
             <div className="row between">
               <h3>
@@ -206,8 +112,9 @@ export function Coach({
           <div className="asidecopy">
             <EyeOff />
             <p>
-              <strong>Drafts stay private</strong>You see only approved
-              summaries and scores. Pins convey a skill, never your own words.
+              <strong>Learner controls access</strong>Reports, transcripts and
+              scores have separate permissions. Pins convey a skill, never your
+              words.
             </p>
           </div>
         </aside>
@@ -218,6 +125,8 @@ export function Coach({
 function Blueprint({ s, run, nav }: { s: State; run: Run; nav: Nav }) {
   const [allowed, enable] = useState(s.policy.allowed_card_types),
     [focus, target] = useState(s.policy.target_habits),
+    [tone, setTone] = useState(s.policy.tone || "neutral"),
+    [cap, setCap] = useState(s.policy.max_questions || 3),
     [fallback, setDefault] = useState(s.policy.default_card_id);
   const change = (a: string[], k: string) =>
     a.includes(k) ? a.filter((x) => x !== k) : [...a, k];
@@ -230,12 +139,14 @@ function Blueprint({ s, run, nav }: { s: State; run: Run; nav: Nav }) {
     } else target([...focus, k]);
   }
   const dirty =
+    tone !== (s.policy.tone || "neutral") ||
+    cap !== (s.policy.max_questions || 3) ||
     JSON.stringify([allowed, focus, fallback]) !==
-    JSON.stringify([
-      s.policy.allowed_card_types,
-      s.policy.target_habits,
-      s.policy.default_card_id,
-    ]);
+      JSON.stringify([
+        s.policy.allowed_card_types,
+        s.policy.target_habits,
+        s.policy.default_card_id,
+      ]);
   return (
     <>
       <div className="title">
@@ -255,6 +166,14 @@ function Blueprint({ s, run, nav }: { s: State; run: Run; nav: Nav }) {
             Choose which cards Jordan can receive. Each card asks one question
             without suggesting an answer.
           </p>
+          <label className="field mb-4">
+            Question tone
+            <select value={tone} onChange={(e) => setTone(e.target.value)}>
+              <option value="neutral">Neutral</option>
+              <option value="gentle">Gentle</option>
+              <option value="direct">Direct</option>
+            </select>
+          </label>
           {Object.entries(s.catalog).map(([k, v]) => (
             <label key={k} className="choice">
               <input
@@ -264,7 +183,7 @@ function Blueprint({ s, run, nav }: { s: State; run: Run; nav: Nav }) {
               />
               <span>
                 <strong>{v[0]}</strong>
-                {v[1]}
+                {s.questions[tone][k]}
               </span>
             </label>
           ))}
@@ -305,6 +224,19 @@ function Blueprint({ s, run, nav }: { s: State; run: Run; nav: Nav }) {
             </label>
           ))}
           <label className="field">
+            Question limit
+            <select
+              value={cap}
+              onChange={(e) => setCap(Number(e.target.value))}
+            >
+              {[1, 2, 3].map((n) => (
+                <option key={n} value={n}>
+                  {n} per reflection
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
             Default exercise
             <select
               value={fallback}
@@ -335,6 +267,8 @@ function Blueprint({ s, run, nav }: { s: State; run: Run; nav: Nav }) {
                     expected_version: s.version,
                     policy: {
                       ...s.policy,
+                      tone,
+                      max_questions: cap,
                       allowed_card_types: allowed,
                       target_habits: focus,
                       default_card_id: fallback,
@@ -384,7 +318,8 @@ function History({ s }: { s: State }) {
         {s.role === "coach"
           ? "Shared scores before hints."
           : "First drafts before hints, including private results."}{" "}
-        Sample and tour scores never count toward growth.
+        Personal reflections are never scored. Sample results illustrate the
+        scale.
       </p>
       {practice.length === 0 ? (
         <p className="empty">No shared practice scores yet.</p>
@@ -412,7 +347,7 @@ function History({ s }: { s: State }) {
       )}
       <p className="footnote">
         {delta === null
-          ? "Baseline shift needs two comparable fresh attempts."
+          ? "Use the independent check for two matched cases."
           : "First-draft change across comparable sessions: " +
             (delta >= 0 ? "+" : "") +
             delta +
@@ -470,7 +405,7 @@ export function Progress({
               Answer two unfamiliar cases with a practice round in between. See
               both scores only after your final decision.
             </p>
-            {sessionStorage.owner && (
+            {sessionStorage.owner && s.mode !== "independent" && (
               <button className="primary" onClick={() => show("test")}>
                 Independent assessment
                 <ArrowRight />
@@ -481,7 +416,7 @@ export function Progress({
             <ShieldCheck />
             <p>
               <strong>What counts?</strong>A better revision shows guided
-              practice. A new case checks how you reason without the map. One
+              practice. A new case checks how you reason without hints. One
               result can’t prove lasting improvement.
             </p>
           </div>

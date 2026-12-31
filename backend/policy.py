@@ -82,6 +82,8 @@ DEFAULT = {
     "allowed_card_types": list(CARDS),
     "approved_card_versions": [x + "_v1" for x in CARDS],
     "default_card_id": "assumption",
+    "max_questions": 3,
+    "tone": "neutral",
 }
 
 
@@ -95,6 +97,8 @@ class Policy(Strict):
     allowed_card_types: list[Card] = Field(min_length=1, max_length=4)
     approved_card_versions: list[str]
     default_card_id: Card
+    max_questions: int = Field(default=3, ge=1, le=3)
+    tone: Literal["neutral", "gentle", "direct"] = "neutral"
 
     @model_validator(mode="after")
     def valid(self):

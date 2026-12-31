@@ -1,29 +1,7 @@
-import intelligence as ai
 import pytest
-from db import Base, make_engine
-from fastapi.testclient import TestClient
-from main import app, limits, session
+
+import intelligence as ai
 from policy import DEFAULT, decide
-from sqlalchemy.orm import sessionmaker
-
-
-@pytest.fixture()
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AI_PROVIDER", "rules")
-    engine = make_engine("sqlite:///" + str(tmp_path / "data.db"))
-    Base.metadata.create_all(engine)
-    sessions = sessionmaker(engine, expire_on_commit=False)
-
-    def test_session():
-        with sessions() as db:
-            yield db
-
-    app.dependency_overrides[session] = test_session
-    limits.clear()
-    with TestClient(app) as test:
-        yield test
-    app.dependency_overrides.clear()
-    engine.dispose()
 
 
 def auth(token):

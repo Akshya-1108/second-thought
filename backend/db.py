@@ -152,6 +152,82 @@ class Assignment(Base):
     __table_args__ = (UniqueConstraint("attempt"),)
 
 
+class Reflection(Base):
+    __tablename__ = "reflection_sessions"
+    id = key()
+    pair = link("pairs")
+    request_id = Column(String(64), nullable=False)
+    original = Column(Text, nullable=False)
+    created = Column(Integer, default=now)
+    updated = Column(Integer, default=now)
+    state = Column(String, default="pending")
+    revision = Column(Integer, default=0)
+    retries = Column(Integer, default=0)
+    operation = Column(String)
+    provider = Column(String)
+    analysis = Column(JSON)
+    summary = Column(Text)
+    __table_args__ = (UniqueConstraint("pair", "request_id"),)
+
+
+class Turn(Base):
+    __tablename__ = "reflection_turns"
+    id = key()
+    reflection = link("reflection_sessions")
+    seq = Column(Integer, nullable=False)
+    card = Column(String, nullable=False)
+    question = Column(Text, nullable=False)
+    anchor = Column(Text)
+    version = Column(Integer)
+    origin = Column(String)
+    action = Column(String)
+    answer = Column(Text)
+    __table_args__ = (
+        UniqueConstraint("reflection", "seq"),
+        UniqueConstraint("reflection", "card"),
+        CheckConstraint("seq between 1 and 3"),
+    )
+
+
+class Snapshot(Base):
+    __tablename__ = "reflection_snapshots"
+    id = key()
+    reflection = link("reflection_sessions")
+    kind = Column(String, nullable=False)
+    payload = Column(JSON, nullable=False)
+    shared = Column(Boolean, default=False, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("reflection", "kind"),
+        CheckConstraint("kind in ('report','transcript')"),
+    )
+
+
+class Guide(Base):
+    """A diagnostic pin or a private note with a separately approved interpretation."""
+
+    __tablename__ = "coaching_guides"
+    id = key()
+    pair = link("pairs")
+    created = Column(Integer, default=now)
+    snapshot = Column(
+        ForeignKey("reflection_snapshots.id", ondelete="CASCADE"), index=True
+    )
+    passage = Column(Integer)
+    note = Column(Text)
+    settings = Column(JSON, nullable=False)
+    status = Column(String, nullable=False)
+    uses = Column(Integer, default=0)
+    __table_args__ = (CheckConstraint("(snapshot is null) <> (note is null)"),)
+
+
+class Applied(Base):
+    __tablename__ = "guide_applications"
+    id = key()
+    guide = link("coaching_guides")
+    reflection = link("reflection_sessions")
+    __table_args__ = (UniqueConstraint("guide", "reflection"),)
+
+
 def database_url():
     url = os.getenv("DATABASE_URL", "sqlite:///./practice.db")
     if os.getenv("RENDER") and not url.startswith("postgres"):

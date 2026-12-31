@@ -1,6 +1,8 @@
 """Local test facilitator: pass the two codes to separate testers privately."""
 
-from main import Session, issue, provision
+from access import issue
+from db import Session
+from main import provision
 
 if __name__ == "__main__":
     with Session() as db:

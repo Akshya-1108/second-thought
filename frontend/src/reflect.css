@@ -1,0 +1,210 @@
+.intro .cards {
+  width: 145px;
+  margin: 0 auto 14px;
+}
+.intro h3 {
+  justify-content: center;
+}
+.intro {
+  text-align: center;
+}
+.intro .hint {
+  margin-bottom: 0;
+}
+.writing {
+  background: #fbfcfb;
+  border-radius: 13px;
+  border: 1px solid #d7dfdb;
+  margin-top: 20px;
+}
+.writing:focus-within {
+  border-color: #267560;
+  box-shadow: 0 0 0 3px #dcefe5;
+  background: white;
+}
+.writing textarea,
+.writing textarea:focus {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 17px;
+  line-height: 1.6;
+  padding: 17px 18px 0;
+}
+.writing > .row {
+  padding: 10px 16px;
+  align-items: end;
+}
+.voice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.voice button {
+  background: #e7f1ec;
+  padding: 6px 11px;
+  border-radius: 25px;
+}
+.question {
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 24px;
+}
+blockquote {
+  border-left: 3px solid #71af8e;
+  padding-left: 16px;
+  color: #365c50;
+  margin: 17px 0;
+  font-size: 17px;
+}
+.question h2 {
+  margin-top: 12px;
+  font-size: 24px;
+}
+.reading,
+.paper,
+.question,
+.historyItem,
+.guide {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.reading b,
+.historyItem small {
+  display: block;
+  color: #427564;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 18px 0 5px;
+}
+.reading p,
+.paper p,
+.reading blockquote {
+  line-height: 1.6;
+  font-size: 15px;
+}
+.reading small {
+  display: block;
+  margin-top: 12px;
+  color: var(--muted);
+}
+.reading > div,
+.guide,
+.sessionLink {
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.guide,
+.sessionLink {
+  padding-top: 18px;
+}
+.sessionLink button,
+.guide button {
+  font-size: 13px;
+}
+.reading blockquote {
+  margin: 8px 0;
+  font-size: 14px;
+}
+.paper {
+  background: #f6f7f3;
+  border-radius: 12px;
+  padding: 20px;
+}
+.paper p {
+  margin-top: 10px;
+  font-size: 16px;
+}
+.paper.now,
+.notice,
+.pinform {
+  background: #e9f4ee;
+}
+.notice,
+.pinform {
+  margin: 14px 0;
+  padding: 13px 16px;
+  border-radius: 12px;
+  color: #38594f;
+  font-size: 14px;
+}
+.historyItem {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+  width: 100%;
+}
+.historyItem small {
+  margin-top: 0;
+}
+.danger {
+  color: #9a4a36;
+}
+.guideHelp {
+  font-size: 13px;
+  color: #46665d;
+  margin-top: 18px;
+}
+.guideHelp summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.guideHelp p {
+  margin-top: 10px;
+}
+.configuration label {
+  font-size: 13px;
+  margin-top: 10px;
+}
+.configuration select {
+  margin-top: 4px;
+  font-size: 14px;
+  padding: 8px;
+}
+.pinform .configuration {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 12px;
+}
+.pinform .configuration .notice {
+  grid-column: 1/-1;
+  padding: 0;
+  margin: 4px 0;
+}
+fieldset,
+aside,
+.columns > * {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .question h2 {
+    font-size: 21px;
+  }
+  .writing textarea {
+    font-size: 16px;
+  }
+  .reflectionHero {
+    padding-bottom: 65px;
+  }
+  .reflectionHero .landscape {
+    width: 53%;
+  }
+  .intro .cards {
+    width: 116px;
+  }
+  .journal .endform {
+    margin-top: 13px;
+    padding-top: 13px;
+  }
+  .journal .endform .subtle {
+    justify-content: center;
+  }
+  .intro h3 {
+    font-size: 18px;
+  }
+}

@@ -1,6 +1,5 @@
 """Second Thought. All cross-role reads pass through approved snapshots."""
 
-import hashlib
 import os
 import secrets
 import threading
@@ -9,7 +8,17 @@ from time import monotonic
 from typing import Literal
 
 import httpx
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
 import intelligence as ai
+import reflections as refl
+from access import DB, Auth, add, blueprint, check, identity, issue
 from db import (
     Assignment,
     Attempt,
@@ -19,15 +28,10 @@ from db import (
     Evaluation,
     Pair,
     Pin,
-    Session,
     Token,
     User,
     now,
 )
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from policy import (
     CARDS,
     CASES,
@@ -39,11 +43,8 @@ from policy import (
     decide,
     eligible,
 )
-from pydantic import ValidationError
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 
-app = FastAPI(title="Second Thought", version="1.0")
+app = FastAPI(title="Second Thought", version="2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("APP_ORIGIN", "http://localhost:5173").split(","),
@@ -52,11 +53,6 @@ app.add_middleware(
 )
 limits = defaultdict(list)
 mutex = threading.Lock()
-
-
-def check(ok, reason="This step is no longer available.", code=409):
-    if not ok:
-        raise HTTPException(code, reason)
 
 
 @app.middleware("http")
@@ -99,50 +95,6 @@ async def conflict(request, exc):
     )
 
 
-def session():
-    with Session() as db:
-        yield db
-
-
-def digest(token):
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-def issue(db, user, scope="role"):
-    value = secrets.token_urlsafe(32)
-    db.add(Token(user=user.id, digest=digest(value), scope=scope))
-    return value
-
-
-def identity(db, auth, role=None, owner=False, lock=False):
-    check(auth.startswith("Bearer "), "Please start a new demo.", 401)
-    key = digest(auth[7:])
-    row = db.get(Token, key)
-    check(
-        row and row.scope == ("owner" if owner else "role"),
-        "Session expired. Start again.",
-        401,
-    )
-    user = db.get(User, row.user)
-    q = db.query(Pair).filter_by(id=user.pair)
-    pair = (q.with_for_update() if lock else q).first()
-    check(pair and pair.expires > now(), "Session expired. Start again.", 401)
-    check(not role or user.role == role, "This belongs to the other role.", 403)
-    if lock:
-        check(db.query(Token).filter_by(digest=key).count(), "Role changed.", 401)
-    return pair, user
-
-
-Auth = Header(default="")
-DB = Depends(session)
-
-
-def blueprint(db, pair):
-    return (
-        db.query(Blueprint).filter_by(pair=pair.id, version=pair.version).one().policy
-    )
-
-
 def pending(db, pair):
     return db.query(Pin).filter_by(pair=pair.id, consumed=None).first()
 
@@ -151,12 +103,6 @@ def attempt(db, pair, aid):
     item = db.query(Attempt).filter_by(id=aid, pair=pair.id).first()
     check(item, "Session not found.", 404)
     return item
-
-
-def add(db, obj):
-    db.add(obj)
-    db.flush()
-    return obj
 
 
 def preview(pattern, version=1):
@@ -240,7 +186,7 @@ class Submission(Strict):
 
 class Choice(Strict):
     version: int
-    decision: Literal["approve", "private", "regenerate"]
+    decision: Literal["approve", "private", "regenerate", "revoke"]
 
 
 class Settings(Strict):
@@ -257,7 +203,7 @@ class Priority(Strict):
 @app.get("/api/health")
 def health(db=DB):
     db.execute(text("select 1"))
-    return {"ready": True, "provider": ai.provider()}
+    return {"ready": True, "provider": ai.provider(), "version": 2}
 
 
 @app.post("/api/demo")
@@ -269,9 +215,11 @@ def start(data: Start, db=DB):
 
 
 @app.post("/api/pairs")
-def create_pair(db=DB):
+def create_pair(assessment: bool = False, db=DB):
     # A facilitator distributes each code once.
-    _pair, learner, coach = provision(db, "paired", False)
+    _pair, learner, coach = provision(
+        db, "independent" if assessment else "paired", False
+    )
     tokens = {"learner": issue(db, learner), "coach": issue(db, coach)}
     db.commit()
     return tokens
@@ -382,6 +330,7 @@ def state(db, pair, user):
         "provider": ai.provider(),
         "catalog": CARDS if user.role == "coach" else {},
     }
+    data.update(refl.workspace(db, pair, user.role))
     if user.role == "coach":
         pin = pending(db, pair)
         data.update(
@@ -497,7 +446,10 @@ def begin(data: Stage, authorization: str = Auth, db=DB):
         expected = {None: "pre", "pre": "practice", "practice": "post"}.get(
             a.kind if a else None
         )
-        check(expected == data.kind)
+        if a and a.kind == "pre" and data.kind == "post":
+            check(refl.completed(db, pair), "Confirm your practice reflection first.")
+        else:
+            check(expected == data.kind)
     else:
         check(data.kind == "practice")
     seq = db.query(Attempt).filter_by(pair=pair.id).count() + 1
@@ -542,7 +494,10 @@ def share(did: str, data: Choice, authorization: str = Auth, db=DB):
     )
     check(d, "Preview not found.", 404)
     check(d.version == data.version)
-    if data.decision == "regenerate":
+    if data.decision == "revoke":
+        check(d.kind == "result" and d.decision in ("approved", "private"))
+        d.decision = "private"
+    elif data.decision == "regenerate":
         check(d.kind == "insight" and d.version == 1 and d.decision == "pending")
         d.decision = "replaced"
         db.add(
@@ -713,3 +668,6 @@ def consent(data: Processing, authorization: str = Auth, db=DB):
     pair.consent = data.consent
     db.commit()
     return state(db, pair, user)
+
+
+app.include_router(refl.router)

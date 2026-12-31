@@ -29,7 +29,59 @@ export type Attempt = {
   scores: number[][];
   card?: { id: string; title: string; text: string };
 };
+export type Report = {
+  category: string;
+  focus: string;
+  practice: string;
+  next: string;
+  method: string;
+  pattern: string;
+};
+export type Transcript = {
+  opening: string;
+  turns: {
+    quote: string | null;
+    question: string;
+    answer: string | null;
+    action: string | null;
+  }[];
+};
+type Grant<T> = { shared: boolean; content: T };
+export type Reflection = Transcript & {
+  id: string;
+  created: number;
+  summary: string;
+  revision: number;
+  limit: number;
+  state: string;
+  provider: string;
+  retries: number;
+  snapshots: { report: Grant<Report>; transcript: Grant<Transcript> };
+};
+export type Shared = {
+  id: string;
+  report?: { id: string; content: Report };
+  transcript?: { id: string; content: Transcript };
+};
+export type Strategy = {
+  focus: string;
+  tone: string;
+  priority: string;
+  duration: string;
+  max_questions: number;
+  partial?: boolean;
+};
+export type Guide = {
+  id: string;
+  note?: string;
+  settings: Strategy;
+  source?: string;
+  passage: number;
+  status: string;
+};
 export type Policy = {
+  max_questions?: number;
+  tone?: string;
   allowed_card_types: string[];
   target_habits: string[];
   coach_rules: string[];
@@ -37,6 +89,10 @@ export type Policy = {
   default_card_id: string;
 };
 export type State = {
+  reflections: Reflection[];
+  shared: Shared[];
+  questions: Record<string, Record<string, string>>;
+  guides: Guide[];
   role: Role;
   mode: Mode;
   provider: string;
@@ -97,14 +153,3 @@ export const method = (m: string) =>
     rules: "Rule-based demo",
     sample: "Sample data",
   })[m] || m;
-export const example: Body = {
-  claim: "We should switch every team to shorter meetings.",
-  reason: "Our team finished 12 tasks instead of 8 after we cut meeting time.",
-  risk: "We might miss important updates with less time to talk.",
-};
-export const labels: Body = {
-  claim: "My decision or claim",
-  reason: "Why I believe this",
-  risk: "What could go wrong",
-  answer: "What would you decide, and why?",
-};
