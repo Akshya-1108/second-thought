@@ -44,7 +44,7 @@ from policy import (
     eligible,
 )
 
-app = FastAPI(title="Second Thought", version="2.0")
+app = FastAPI(title="Second Thought", version="2.1")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("APP_ORIGIN", "http://localhost:5173").split(","),
@@ -203,7 +203,12 @@ class Priority(Strict):
 @app.get("/api/health")
 def health(db=DB):
     db.execute(text("select 1"))
-    return {"ready": True, "provider": ai.provider(), "version": 2}
+    return {
+        "ready": True,
+        "provider": ai.provider(),
+        "version": 2.1,
+        "growth_enabled": refl.model.growth_enabled(),
+    }
 
 
 @app.post("/api/demo")

@@ -48,6 +48,7 @@ export type Transcript = {
 };
 type Grant<T> = { shared: boolean; content: T };
 export type Reflection = Transcript & {
+  growth?: PrivateGrowth;
   id: string;
   created: number;
   summary: string;
@@ -89,6 +90,7 @@ export type Policy = {
   default_card_id: string;
 };
 export type State = {
+  growth_enabled?: boolean;
   reflections: Reflection[];
   shared: Shared[];
   questions: Record<string, Record<string, string>>;
@@ -153,3 +155,47 @@ export const method = (m: string) =>
     rules: "Rule-based demo",
     sample: "Sample data",
   })[m] || m;
+
+export type Habit = "assumption" | "steelman" | "evidence" | "premortem";
+export type Observation = {
+  id: string;
+  turn: number;
+  habit: Habit;
+  quote: string | null;
+  verdict: "observed" | "absent" | "unclear";
+  disputed: boolean;
+};
+export type PrivateGrowth = {
+  observations: Observation[];
+  initial: number | null;
+  final: number | null;
+  shared: boolean;
+  includes_confidence: boolean;
+};
+type Action = "answer" | "skip" | "mismatch" | "finish";
+type Metric = [number, number];
+type Question = { card: Habit; tone: string };
+export type Projection = {
+  method: string[];
+  mode: string;
+  opening: Record<Habit, boolean | null>;
+  later: Record<Habit, boolean | null>;
+  questions: (Question & { action: Action; shift: boolean | null })[];
+  confidence?: [number, number];
+};
+export type GrowthPreview = {
+  revision: number;
+  preview_id: string;
+  payload: Projection;
+};
+export type Group = {
+  method: string[];
+  mode: string;
+  habits: Record<
+    Habit,
+    { opening: Metric; later: Metric; sequence: boolean[] }
+  >;
+  questions: (Question &
+    Record<Action, number> & { presented: number; shift: Metric })[];
+  confidence?: { count: number; change: number };
+};

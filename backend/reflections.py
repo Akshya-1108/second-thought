@@ -7,10 +7,20 @@ from fastapi import APIRouter
 from pydantic import Field
 from sqlalchemy import select
 
+import growth
 import intelligence as ai
 import reflection_ai as model
 from access import DB, Auth, add, blueprint, check, identity
-from db import Applied, Attempt, Guide, Pair, Reflection, Snapshot, Turn, now
+from db import (
+    Applied,
+    Attempt,
+    Guide,
+    Pair,
+    Reflection,
+    Snapshot,
+    Turn,
+    now,
+)
 from policy import Card, Strict, eligible
 
 router = APIRouter(prefix="/api/v2")
@@ -47,8 +57,13 @@ def transcript(r, items):
     }
 
 
-def learner_view(db, r):
+def learner_view(db, r, evidence=None):
+    items = turns(db, r)
+    if evidence is None:
+        evidence = growth.batch(db, db.get(Pair, r.pair))
+    obs, grants = evidence
     return dict(
+        **growth.private_view(r, items, obs[r.id], grants.get(r.id)),
         id=r.id,
         state=r.state,
         revision=r.revision,
@@ -57,7 +72,7 @@ def learner_view(db, r):
         provider=r.provider,
         summary=r.summary,
         retries=r.retries,
-        **transcript(r, turns(db, r)),
+        **transcript(r, items),
         snapshots={
             d.kind: {"shared": d.shared, "content": d.payload}
             for d in db.query(Snapshot).filter_by(reflection=r.id)
@@ -76,13 +91,15 @@ def guides(db, pair):
 
 def workspace(db, pair, role):
     if role == "learner":
+        evidence = growth.batch(db, pair)
         return {
+            "growth_enabled": model.growth_enabled(),
             "reflections": [
-                learner_view(db, r)
+                learner_view(db, r, evidence)
                 for r in db.query(Reflection)
                 .filter_by(pair=pair.id)
                 .order_by(Reflection.created.desc(), Reflection.id.desc())
-            ]
+            ],
         }
     # No activity codes, private counts, timestamps, or expiry by usage in this response.
     shared = {}
@@ -95,6 +112,7 @@ def workspace(db, pair, role):
         entry = shared.setdefault(d.reflection, {"id": d.reflection})
         entry[d.kind] = {"id": d.id, "content": d.payload}
     return {
+        "growth_enabled": model.growth_enabled(),
         "shared": list(shared.values()),
         "questions": model.QUESTIONS,
         "guides": [
@@ -166,6 +184,8 @@ def choose(db, pair, r, items, analysis):
             seq=len(items) + 1,
             card=card,
             question=question,
+            tone=tone,
+            template_version=card + "_v1",
             anchor=None
             if items and items[-1].action == "mismatch"
             else analysis["quote"] or None,
@@ -211,9 +231,12 @@ def process(db, pair, r, operation):
         r.summary = None
         r.analysis = None
     else:
+        findings = analysis.pop("observations", None)
         analysis["cap"] = cap
         r.analysis = analysis
         items = turns(db, r)
+        if model.growth_enabled() and operation == "next":
+            growth.record(db, r, items, findings)
         if operation == "next" and len(items) < cap:
             choose(db, pair, r, items, analysis)
         if r.state == "pending":
@@ -224,6 +247,8 @@ def process(db, pair, r, operation):
 
 
 class Opening(Strict):
+    initial_confidence: int | None = Field(default=None, ge=0, le=100)
+    used_example: bool = False
     text: str = Field(min_length=3, max_length=1200)
     request_id: str = Field(min_length=8, max_length=64)
 
@@ -238,6 +263,7 @@ class Answer(Revision):
 
 
 class Confirmation(Revision):
+    final_confidence: int | None = Field(default=None, ge=0, le=100)
     summary: str = Field(min_length=1, max_length=3600)
 
 
@@ -271,7 +297,16 @@ def start(data: Opening, authorization: str = Auth, db=DB):
     existing = db.query(Reflection).filter_by(pair=pair.id)
     old = existing.filter_by(request_id=data.request_id).first()
     if old:
-        check(old.original == data.text)
+        check(
+            old.original == data.text
+            and (
+                not model.growth_enabled()
+                or (
+                    old.initial_confidence == data.initial_confidence
+                    and bool(old.used_example) == data.used_example
+                )
+            )
+        )
         return workspace(db, pair, "learner")
     check(
         existing.count() < 16,
@@ -296,6 +331,10 @@ def start(data: Opening, authorization: str = Auth, db=DB):
         Reflection(
             pair=pair.id,
             original=data.text,
+            initial_confidence=data.initial_confidence
+            if model.growth_enabled()
+            else None,
+            used_example=data.used_example,
             request_id=data.request_id,
             provider=ai.provider(),
         ),
@@ -399,6 +438,11 @@ def confirm(rid: str, data: Confirmation, authorization: str = Auth, db=DB):
     r.state = "confirmed"
     r.revision += 1
     items = turns(db, r)
+    if model.growth_enabled():
+        obs = growth.observations(db, r)
+        if obs:
+            r.final_confidence = data.final_confidence
+            growth.rebuild(db, pair, r, items, obs)
     for kind, payload in [
         ("report", report(r, items)),
         ("transcript", transcript(r, items)),
@@ -531,3 +575,69 @@ def change(gid: str, data: Change, authorization: str = Auth, db=DB):
         check(g.status == "paused")
         g.status = "active"
     return result(db, pair, "coach")
+
+
+class Correction(Revision):
+    disputed: bool
+
+
+class Preview(Revision):
+    include_confidence: bool = False
+
+
+class Grant(Preview):
+    share: bool
+    preview_id: str | None = None
+
+
+def require_growth():
+    check(model.growth_enabled(), "Growth unavailable.", 404)
+
+
+@router.put("/reflections/{rid}/observations/{oid}")
+def correct(rid: str, oid: str, data: Correction, authorization: str = Auth, db=DB):
+    require_growth()
+    pair, r = editable(db, authorization, rid, data)
+    check(r.state in ("summary", "confirmed"))
+    obs = growth.observations(db, r)
+    o = next((x for x in obs if x.id == oid), None)
+    check(o, "Observation not found.", 404)
+    check(o.verdict != "unclear")
+    if o.disputed != data.disputed:
+        o.disputed = data.disputed
+        r.revision += 1
+        if r.state == "confirmed":
+            growth.rebuild(db, pair, r, turns(db, r), obs)
+    return result(db, pair)
+
+
+@router.post("/reflections/{rid}/growth/preview")
+def preview_growth(rid: str, data: Preview, authorization: str = Auth, db=DB):
+    require_growth()
+    _pair, r = editable(db, authorization, rid, data)
+    return growth.preview(db, r, data.include_confidence)
+
+
+@router.put("/reflections/{rid}/growth/sharing")
+def share_growth(rid: str, data: Grant, authorization: str = Auth, db=DB):
+    if data.share:
+        require_growth()
+    pair, r = editable(db, authorization, rid, data)
+    growth.approve(db, pair, r, turns(db, r), data)
+    return result(db, pair)
+
+
+def totals(db, auth, role):
+    require_growth()
+    pair, _ = identity(db, auth, role)
+    return growth.progress(db, pair, role == "coach")
+
+
+@router.get("/progress")
+def learner_progress(authorization: str = Auth, db=DB):
+    return totals(db, authorization, "learner")
+
+
+@router.get("/coach/progress")
+def coach_progress(authorization: str = Auth, db=DB):
+    return totals(db, authorization, "coach")

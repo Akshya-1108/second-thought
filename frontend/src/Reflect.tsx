@@ -1,3 +1,4 @@
+import { Confidence, ReasoningTrail, GrowthSharing } from "./Growth";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -35,7 +36,7 @@ function exampleAnswer(question: string) {
 }
 const finished = ["confirmed", "blocked", "outside"];
 type Props = { s: State; run: Run; busy: boolean };
-type Change = (
+export type Change = (
   path: string,
   data?: object,
   message?: string,
@@ -53,6 +54,7 @@ export function Reflect({ s, run, busy }: Props) {
         ? current
         : list.find((r) => r.id === selected);
   const assessment = s.mode === "independent";
+  const completedAssessment = assessment && s.current?.kind === "post";
   useEffect(() => {
     if (selected === "" && current) pick(current.id);
   }, [current?.id, selected]);
@@ -70,7 +72,7 @@ export function Reflect({ s, run, busy }: Props) {
         return { ...s, ...next };
       },
       message,
-      path !== "/sharing",
+      !path.includes("/sharing") && !path.includes("/observations/"),
     );
   const go = (id: string) => {
     pick(id);
@@ -127,12 +129,13 @@ export function Reflect({ s, run, busy }: Props) {
               <span>
                 <small>
                   {item.state === "confirmed"
-                    ? Object.keys(item.snapshots)
-                        .filter(
+                    ? [
+                        ...Object.keys(item.snapshots).filter(
                           (k) =>
                             item.snapshots[k as "report" | "transcript"].shared,
-                        )
-                        .join(" + ") || "Private"
+                        ),
+                        ...(item.growth?.shared ? ["growth"] : []),
+                      ].join(" + ") || "Private"
                     : item.state}
                 </small>
                 {item.opening.slice(0, 96)}
@@ -144,7 +147,7 @@ export function Reflect({ s, run, busy }: Props) {
         </section>
       ) : (
         <>
-          {assessment && (
+          {assessment && !completedAssessment && (
             <p className="notice">
               Your first response is locked. Reflect on a different, fictional
               choice before the final check. Your scores stay hidden until then.
@@ -156,10 +159,11 @@ export function Reflect({ s, run, busy }: Props) {
               {...{ s, run, busy, r, change, onOpen: () => pick(null) }}
             />
           ) : r.state === "summary" ? (
-            <Review key={r.id + r.revision} {...{ r, busy, change }} />
+            <Review key={r.id} {...{ r, busy, change }} />
           ) : r.state === "confirmed" ? (
             <>
               <Comparison r={r} />
+              <ReasoningTrail r={r} change={change} />
               <div className="row between mt-6 mb-3">
                 <h3>
                   <ShieldCheck />
@@ -179,9 +183,12 @@ export function Reflect({ s, run, busy }: Props) {
                   />
                 ))}
               </div>
+              {r.growth && (
+                <GrowthSharing key={r.id + r.revision} r={r} change={change} />
+              )}
               <p className="small muted mt-3">
-                Revoking access removes linked pins. It cannot undo what someone
-                has already seen or saved.
+                Revoking a report or transcript removes linked pins. It cannot
+                undo what someone has already seen or saved.
               </p>
             </>
           ) : (
@@ -233,7 +240,8 @@ export function Reflect({ s, run, busy }: Props) {
                 <Trash2 />
                 Delete reflection
               </button>
-              {finished.includes(r.state) &&
+              {!completedAssessment &&
+                finished.includes(r.state) &&
                 (assessment && r.state === "confirmed" ? (
                   <button
                     className="primary"
@@ -251,7 +259,8 @@ export function Reflect({ s, run, busy }: Props) {
                   >
                     {current
                       ? "Resume reflection"
-                      : Object.values(r.snapshots).some((d) => d.shared)
+                      : r.growth?.shared ||
+                          Object.values(r.snapshots).some((d) => d.shared)
                         ? "New reflection"
                         : "Finish privately"}
                     <ArrowRight />
@@ -379,6 +388,8 @@ function Editor({
   busy,
   onOpen,
 }: Props & { onOpen: () => void; r?: Reflection; change: Change }) {
+  const [initial, rate] = useState<number | null>(null),
+    [usedExample, exampleUsed] = useState(false);
   const [text, set] = useState(""),
     [live, toggle] = useState(false),
     [consent, allow] = useState(s.consent || s.provider === "rules");
@@ -397,7 +408,16 @@ function Editor({
       async () => {
         if (!s.consent && s.provider !== "rules")
           await api("/consent", { consent: true });
-        const next = await api("/v2/reflections", { text, request_id: key });
+        const next = await api("/v2/reflections", {
+          text,
+          request_id: key,
+          ...(s.growth_enabled
+            ? {
+                initial_confidence: initial,
+                used_example: usedExample || text === example,
+              }
+            : {}),
+        });
         onOpen();
         return { ...s, ...next, consent: true };
       },
@@ -443,7 +463,10 @@ function Editor({
               <button
                 className="subtle"
                 disabled={live}
-                onClick={() => set(text === sample ? "" : sample)}
+                onClick={() => {
+                  exampleUsed(text !== sample);
+                  set(text === sample ? "" : sample);
+                }}
               >
                 {text === sample ? "Clear example" : "Try an example"}
               </button>
@@ -480,6 +503,7 @@ function Editor({
                 : "You can edit dictated text before sending."}
             </p>
           )}
+          {!q && s.growth_enabled && <Confidence value={initial} set={rate} />}
           {!q && s.provider !== "rules" && !s.consent && (
             <label className="checkrow small">
               <input
@@ -566,7 +590,7 @@ function Editor({
             <EyeOff />
             <p>
               <strong>You choose what to share</strong>Your coach sees only the
-              report or transcript you approve. Your final summary stays yours.
+              items you approve. Your final summary stays yours.
             </p>
           </div>
         </aside>
@@ -610,62 +634,74 @@ function Review({
   change: Change;
   busy: boolean;
 }) {
-  const [summary, edit] = useState(r.summary);
+  const [summary, edit] = useState(r.summary),
+    [final, rate] = useState<number | null>(null);
+  useEffect(() => edit(r.summary), [r.summary]);
   return (
-    <div className="columns">
-      <section className="panel">
-        <span className="eyebrow">
-          <Sparkles />
-          {r.provider === "rules"
-            ? "Sentence selection"
-            : "AI-selected summary"}
-        </span>
-        <h2 className="mt-3">Does this capture your thinking?</h2>
-        <p className="hint">
-          This draft combines sentences from your reflection. Correct anything
-          that lost context. Your coach won’t see this summary.
-        </p>
-        <textarea
-          aria-label="Reflection summary"
-          className="mt-4"
-          maxLength={3600}
-          rows={7}
-          value={summary}
-          onChange={(e) => edit(e.target.value)}
-        />
-        <div className="row between endform">
-          {r.revision < 10 && (
-            <button
-              className="subtle"
-              onClick={() => change("/summary/regenerate", {})}
-            >
-              <RefreshCw />
-              New draft
-            </button>
-          )}
-          <button
-            className="primary"
-            disabled={!summary.trim()}
-            onClick={() => change("/summary/confirm", { summary })}
-          >
-            <Check />
-            {busy ? "Saving…" : "Confirm summary"}
-          </button>
-        </div>
-        <p className="small muted mt-3">
-          Confirming saves this version privately. Review sharing options next.
-        </p>
-      </section>
-      <aside>
+    <>
+      <div className="columns">
         <section className="panel">
-          <h3>
-            <History />
-            Your original words
-          </h3>
-          <TranscriptView data={r} />
+          <span className="eyebrow">
+            <Sparkles />
+            {r.provider === "rules"
+              ? "Sentence selection"
+              : "AI-selected summary"}
+          </span>
+          <h2 className="mt-3">Does this capture your thinking?</h2>
+          <p className="hint">
+            This draft combines sentences from your reflection. Correct anything
+            that lost context. Your coach won’t see this summary.
+          </p>
+          <textarea
+            aria-label="Reflection summary"
+            className="mt-4"
+            maxLength={3600}
+            rows={7}
+            value={summary}
+            onChange={(e) => edit(e.target.value)}
+          />
+          {r.growth && <Confidence value={final} set={rate} closing />}
+          <div className="row between endform">
+            {r.revision < 10 && (
+              <button
+                className="subtle"
+                onClick={() => change("/summary/regenerate", {})}
+              >
+                <RefreshCw />
+                New draft
+              </button>
+            )}
+            <button
+              className="primary"
+              disabled={!summary.trim()}
+              onClick={() =>
+                change("/summary/confirm", {
+                  summary,
+                  ...(r.growth ? { final_confidence: final } : {}),
+                })
+              }
+            >
+              <Check />
+              {busy ? "Saving…" : "Confirm summary"}
+            </button>
+          </div>
+          <p className="small muted mt-3">
+            Confirming saves this version privately. Review sharing options
+            next.
+          </p>
         </section>
-      </aside>
-    </div>
+        <aside>
+          <section className="panel">
+            <h3>
+              <History />
+              Your original words
+            </h3>
+            <TranscriptView data={r} />
+          </section>
+        </aside>
+      </div>
+      <ReasoningTrail r={r} change={change} />
+    </>
   );
 }
 export function TranscriptView({
@@ -708,7 +744,7 @@ export function ReportView({ data: d }: { data: Report }) {
       <p>{d.category}</p>
       <b>Starting focus</b>
       <p>{d.focus}</p>
-      <b>Practised</b>
+      <b>Questions answered</b>
       <p>{d.practice}</p>
       <b>Pattern to review</b>
       <p>{d.pattern}</p>

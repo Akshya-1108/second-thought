@@ -7,11 +7,13 @@ from uuid import uuid4
 from dotenv import load_dotenv
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
     ForeignKey,
     Integer,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -158,6 +160,13 @@ class Reflection(Base):
     pair = link("pairs")
     request_id = Column(String(64), nullable=False)
     original = Column(Text, nullable=False)
+    initial_confidence = Column(
+        SmallInteger, CheckConstraint("initial_confidence BETWEEN 0 AND 100")
+    )
+    final_confidence = Column(
+        SmallInteger, CheckConstraint("final_confidence BETWEEN 0 AND 100")
+    )
+    used_example = Column(Boolean, default=False)
     created = Column(Integer, default=now)
     updated = Column(Integer, default=now)
     state = Column(String, default="pending")
@@ -178,6 +187,8 @@ class Turn(Base):
     card = Column(String, nullable=False)
     question = Column(Text, nullable=False)
     anchor = Column(Text)
+    tone = Column(String)
+    template_version = Column(String)
     version = Column(Integer)
     origin = Column(String)
     action = Column(String)
@@ -187,6 +198,44 @@ class Turn(Base):
         UniqueConstraint("reflection", "card"),
         CheckConstraint("seq between 1 and 3"),
     )
+
+
+class Observation(Base):
+    __tablename__ = "habit_observations"
+    id = key()
+    reflection = link("reflection_sessions")
+    turn_index = Column(Integer, nullable=False)
+    habit = Column(String, nullable=False)
+    verdict = Column(String, nullable=False)
+    sentence_index = Column(Integer)
+    disputed = Column(Boolean, default=False, nullable=False)
+    provider = Column(String, nullable=False)
+    model = Column(String, nullable=False)
+    rubric_version = Column(String, nullable=False)
+    prompt_version = Column(String, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("reflection", "turn_index", "habit"),
+        CheckConstraint("turn_index BETWEEN 0 AND 3"),
+        CheckConstraint("habit IN ('assumption','steelman','evidence','premortem')"),
+        CheckConstraint("verdict IN ('observed','absent','unclear')"),
+        CheckConstraint(
+            "(verdict='observed' AND sentence_index IS NOT NULL AND sentence_index>=0) OR (verdict!='observed' AND sentence_index IS NULL)"
+        ),
+    )
+
+
+class GrowthSnapshot(Base):
+    __tablename__ = "growth_snapshots"
+    reflection = Column(
+        ForeignKey("reflection_sessions.id", ondelete="CASCADE"), primary_key=True
+    )
+    created = Column(BigInteger, default=time.time_ns, nullable=False)
+    revision = Column(Integer, nullable=False)
+    payload = Column(JSON, nullable=False)
+    shared = Column(Boolean, default=False, nullable=False)
+    include_confidence = Column(Boolean, default=False, nullable=False)
+    preview_id = Column(String(32))
+    preview_confidence = Column(Boolean)
 
 
 class Snapshot(Base):

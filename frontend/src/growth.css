@@ -1,0 +1,299 @@
+.confidence21,
+.certainty21,
+.projection21,
+.certaintyCard21,
+.empty21 {
+  background: #f0f6f2;
+  border-radius: 14px;
+  padding: 16px 19px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.confidence21 {
+  margin-bottom: 0;
+  padding: 12px 16px;
+}
+.confidence21 output,
+.change21 {
+  font-weight: 750;
+  color: var(--green);
+}
+.confidence21 input[type="range"] {
+  width: 100%;
+  accent-color: var(--green);
+  margin: 8px 0 0;
+  display: block;
+  cursor: pointer;
+}
+.confidence21 input:focus-visible {
+  outline: 2px solid #439778;
+}
+.confidence21 .small {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.trail21 summary,
+.questionResult21 summary,
+.practiceAccess > summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--green);
+  font-weight: 650;
+}
+.trail21 summary {
+  font-size: 13px;
+  margin-top: 7px;
+}
+.stage21 {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 15px;
+  padding: 15px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.stage21:last-child {
+  padding-bottom: 0;
+}
+.stageNo21 {
+  border-radius: 50%;
+  background: #e0f0e7;
+  color: var(--green);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  height: 28px;
+}
+.finding21,
+.questionResult21 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0 3px;
+}
+.finding21 p {
+  margin-top: 4px;
+  color: #39544f;
+}
+.finding21 button {
+  flex-shrink: 0;
+}
+.excluded21 {
+  color: #825942;
+}
+.excluded21 p {
+  color: var(--muted);
+}
+.projection21 {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.previewRow21 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.5fr;
+  gap: 10px;
+  border-bottom: 1px solid #d3e3db;
+  padding: 3px 0 9px;
+}
+.matrix21 {
+  border-top: 1px solid var(--border);
+  padding: 22px 0 6px;
+  margin-top: 16px;
+}
+.matrixRow21 {
+  display: grid;
+  grid-template-columns: 1fr 1.18fr 1.18fr 1fr;
+  gap: 28px;
+  align-items: center;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--border);
+}
+.matrixRow21 small {
+  display: none;
+}
+.headings21 {
+  font-weight: 650;
+  color: #48635d;
+  font-size: 13px;
+  padding-bottom: 10px;
+}
+.rate21 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.rate21 span,
+.insufficient21,
+.dots21 {
+  font-size: 13px;
+  color: #526761;
+}
+.rate21 > div {
+  flex: 1;
+  border-radius: 5px;
+  background: #e6eee9;
+  height: 7px;
+  min-width: 20px;
+  max-width: 120px;
+}
+.rate21 i {
+  display: block;
+  background: #16725c;
+  border-radius: inherit;
+  height: 100%;
+}
+.matrixRow21 > div:nth-child(3) i {
+  background: #b4782b;
+}
+.dots21 {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.dots21 > span {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid #78958c;
+  border-radius: 50%;
+}
+.dots21 > span.on {
+  background: var(--green);
+  border-color: var(--green);
+}
+.resultGrid21 {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 32px;
+  margin-top: 26px;
+}
+.resultGrid21 h3 {
+  margin-bottom: 6px;
+}
+.questionResult21 {
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+  font-size: 14px;
+}
+.questionResult21 > div:last-child {
+  min-width: 130px;
+  display: grid;
+}
+.certaintyCard21 {
+  margin: 0;
+  align-self: start;
+  padding: 22px;
+}
+.change21 {
+  font-size: 32px;
+  margin: 10px 0 5px;
+  line-height: 1.15;
+}
+.change21 span {
+  font-size: 14px;
+}
+.empty21 {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 32px;
+}
+.empty21 > svg {
+  color: var(--green);
+  width: 32px;
+  height: 32px;
+}
+.empty21 p {
+  max-width: 445px;
+}
+.practiceAccess {
+  margin-top: 22px;
+}
+@media (max-width: 1100px) {
+  .top:has(nav button:nth-child(3)) {
+    gap: 16px;
+  }
+  nav:has(button:nth-child(3)) {
+    gap: 18px;
+  }
+}
+@media (max-width: 920px) {
+  .top:has(nav button:nth-child(3)) nav svg {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .resultGrid21 {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .matrixRow21 {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 14px;
+  }
+  .matrixRow21 strong,
+  .dots21 {
+    grid-column: 1/-1;
+  }
+  .matrixRow21 small {
+    display: block;
+    color: #526761;
+    font-size: 12px;
+  }
+  .headings21 {
+    display: none;
+  }
+  .rate21 {
+    gap: 5px;
+  }
+  .progress21 .row,
+  .trail21 .row {
+    gap: 8px;
+  }
+}
+@media (max-width: 560px) {
+  .finding21,
+  .questionResult21 {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .finding21 button {
+    min-height: 32px;
+  }
+  .confidence21,
+  .projection21 {
+    padding: 12px;
+  }
+  .confidence21 .row {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .previewRow21 {
+    font-size: 12px;
+    gap: 5px;
+    grid-template-columns: 1.1fr 1fr 1fr;
+  }
+  .stage21 {
+    gap: 9px;
+  }
+  .practiceAccess.panel {
+    padding: 12px;
+  }
+  nav:has(button:nth-child(3)) {
+    justify-content: space-between;
+    gap: 5px;
+  }
+}
+
+.confidence21 input[type="range"] {
+  padding: 0;
+  border: none;
+  background: transparent;
+  height: 24px;
+}

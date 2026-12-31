@@ -29,6 +29,7 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/manrope";
 import "./style.css";
 import "./reflect.css";
+import "./growth.css";
 
 type Task = () => Promise<State>;
 export type Run = (task: Task, message?: string, home?: boolean) => void;
@@ -170,21 +171,30 @@ function App() {
           </button>
           <nav>
             {(coach
-              ? ["Dashboard", "Blueprint"]
+              ? [
+                  "Dashboard",
+                  "Blueprint",
+                  ...(s?.growth_enabled ? ["Progress"] : []),
+                ]
               : ["Workbench", "Progress"]
             ).map((name, i) => {
-              const Icon = i
-                ? coach
-                  ? Target
-                  : ChartNoAxesCombined
-                : coach
-                  ? Layers
-                  : NotebookPen;
+              const target = ["home", "other", "growth"][i];
+              const Icon =
+                i === 2
+                  ? ChartNoAxesCombined
+                  : i
+                    ? coach
+                      ? Target
+                      : ChartNoAxesCombined
+                    : coach
+                      ? Layers
+                      : NotebookPen;
               return (
                 <button
                   key={name}
-                  className={(page === "home") === (i === 0) ? "selected" : ""}
-                  onClick={() => nav(i ? "other" : "home")}
+                  disabled={busy}
+                  className={page === target ? "selected" : ""}
+                  onClick={() => nav(target)}
                 >
                   <Icon />
                   {name}
@@ -280,13 +290,25 @@ function App() {
                 <div hidden={page !== "home"}>
                   {s.mode === "independent" &&
                   !(s.current?.kind === "pre" && s.current.state === "done") ? (
-                    <Assessment
-                      s={s}
-                      run={run}
-                      show={show}
-                      key={s.current?.id}
-                      busy={busy}
-                    />
+                    <>
+                      <Assessment
+                        s={s}
+                        run={run}
+                        show={show}
+                        key={s.current?.id}
+                        busy={busy}
+                      />
+                      {s.current?.kind === "post" &&
+                        s.current.state === "done" &&
+                        s.reflections.some((r) => r.state === "confirmed") && (
+                          <details className="panel practiceAccess">
+                            <summary>
+                              Review practice and manage sharing
+                            </summary>
+                            <Reflect s={s} run={run} busy={busy} />
+                          </details>
+                        )}
+                    </>
                   ) : (
                     <Reflect s={s} run={run} busy={busy} />
                   )}
@@ -522,7 +544,9 @@ function App() {
                   : "Your fictional responses will be processed by " +
                     method(provider) +
                     "."}{" "}
-                Reports, transcripts and scores each need separate approval.
+                {s?.growth_enabled
+                  ? "Reports, transcripts, growth and scores each need separate approval."
+                  : "Reports, transcripts and scores each need separate approval."}
               </p>
             )}
             <div className="row mt-6">

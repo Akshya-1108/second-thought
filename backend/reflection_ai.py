@@ -1,9 +1,10 @@
 """The model selects IDs. Only the server can render a question or report."""
 
+import os
 import re
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 import intelligence as ai
 from policy import CARDS, Card, Strict
@@ -43,6 +44,111 @@ class Analysis(Strict):
     anchor: int
     more: bool
     highlights: list[int] = Field(max_length=3)
+
+
+def growth_enabled():
+    return os.getenv("GROWTH_ENABLED", "0" if os.getenv("RENDER") else "1").lower() in {
+        "1",
+        "true",
+        "on",
+    }
+
+
+class EvidenceIDs(Strict):
+    assumption: int
+    steelman: int
+    premortem: int
+    evidence: int
+
+
+class WithEvidence(Analysis):
+    evidence_ids: EvidenceIDs
+
+    @model_validator(mode="before")
+    @classmethod
+    def protect_coaching(cls, v):
+        if isinstance(v, dict):
+            try:
+                EvidenceIDs.model_validate(v.get("evidence_ids"))
+            except ValueError:
+                return {**v, "evidence_ids": dict.fromkeys(HABITS, -1)}
+        return v
+
+    @classmethod
+    def model_json_schema(cls, **kw):
+        schema = super().model_json_schema(**kw)
+        # Keep the response schema inline on both providers.
+        schema["properties"]["evidence_ids"] = schema.pop("$defs")["EvidenceIDs"]
+        return schema
+
+
+EVIDENCE_PROMPT = """
+Additionally, judge only the newest learner turn (highest turn number). For evidence_ids return four integers. Use the exact positive id of a sentence in that turn for each explicit skill, 0 when absent, -1 when unclear. Use -1 for all if blocked. Do not credit a question or a vague intention. A prediction by itself is not a named assumption.
+assumption = identifies an underlying premise as an assumption.
+steelman = names a concrete opposing possibility or explanation.
+premortem = names a specific potential adverse outcome. Classify conditional setbacks ("If an obstacle occurs I might lose time") as premortem, not assumption.
+evidence = specifies a check, comparison or measurement.
+Example of a setback at id 2 "If my laptop breaks I might miss my deadline.": {"assumption":0,"steelman":0,"premortem":2,"evidence":0}.
+Example of evidence_ids for the sentence with id 4 "I assume a higher fee means more tutor time.": {"assumption":4,"steelman":0,"premortem":0,"evidence":0}.
+"""
+
+PATTERNS = {
+    "assumption": r"\b(assum(?:e|ing|ed|ption)|presum(?:e|ing)|tak(?:e|ing) (?:it )?for granted|depends on|only if)\b.{10,}",
+    "steelman": r"\b(another (?:reason|way|possibility|explanation)|alternatively|instead|on the other hand|could also|might also|or perhaps)\b.{10,}|\b(?:maybe|perhaps)\b.{5,}\b(?:could|may|might|gives?|means?|offers?|has|would|is|was|were|because)\b.{5,}|\b(?:smaller|other|different|opposite|cheaper)\b.{3,}\b(?:might|could|would|may)\b.{7,}",
+    "premortem": r"\b(?:risk is|downside is|could lose|might lose|may lose|might miss|could miss|could delay|might fail|risk of|could lead to|might cost|backfire if)\b.{7,}|\bif\b.{7,}\b(?:wait|lose|miss|delay|fail|unable|less|late|behind|worse|struggle|lack|suffer)\b",
+    "evidence": r"\b(?:compare|measure|run a trial|test|verify|track|record|pilot|review)\b.{10,}|\b(?:ask|check|find out|look at)\b.{3,}\b(?:how|when|whether|which|every|many|often|monthly|frequency|rates?|hours?|number)\b",
+}
+
+
+def judge_sentences(text, rows, selection=None):
+    """Resolve global sentence IDs to local indices. A bad selection is unknown."""
+    latest = [r for r in rows if r["turn"] == rows[-1]["turn"]]
+    # A local cue can veto a confident negative, never award a model finding.
+    # The learner should not have to contest an absence when the methods disagree.
+    cues = judge_sentences(text, rows) if selection is not None else {}
+    verdicts = {}
+    for habit, pattern in PATTERNS.items():
+        if (
+            selection is not None
+            and selection[habit] == 0
+            and cues[habit][0] == "observed"
+        ):
+            verdicts[habit] = ("unclear", None)
+            continue
+        chosen = None
+        prediction_only = False
+        for i, row in enumerate(latest):
+            phrase = row["text"].lower()
+            if selection is not None and row["id"] != selection[habit]:
+                continue
+            if (
+                len(phrase.split()) < 5
+                or phrase.endswith("?")
+                or re.search(
+                    r"\b(?:don.t|didn.t|do not|did not|never|won.t|can.t|cannot|not)\s+(?:assum\w*|compar\w*|consider\w*|ask|check|measur\w*|test|verify|know|see|sure)\b|(?:consider|explore|think about) (?:other |more |different )?(?:possibilities|alternatives|options)|\b(?:i have assumptions|do more research|risk of (?:this|that|the) (?:choice|decision|plan)|think about the risk)\b",
+                    phrase,
+                )
+            ):
+                continue
+            # A model can spot an implicit premise in a prediction. The rubric
+            # requires the learner to have identified the premise themselves.
+            if habit == "assumption" and not re.search(pattern, phrase):
+                prediction_only = bool(
+                    re.search(r"\b(?:will|would|must|should|going to)\b", phrase)
+                )
+                continue
+            if selection is not None or re.search(pattern, phrase):
+                chosen = i
+                break
+        if chosen is not None:
+            verdicts[habit] = ("observed", chosen)
+        elif len(text.split()) < 5 or (
+            selection is not None and selection[habit] != 0 and not prediction_only
+        ):
+            verdicts[habit] = ("unclear", None)
+        else:
+            verdicts[habit] = ("absent", None)
+    return verdicts
 
 
 class Strategy(Strict):
@@ -165,12 +271,13 @@ def classify(texts, asked, eligible, operation):
     # Bound both text and per-sentence JSON overhead before model inference.
     if len(rows) > 60:
         raise ValueError("Too many fragments")
+    track = growth_enabled() and operation == "next"
     if ai.provider() == "rules":
         result = cues(texts, rows)
     else:
         result = ai.structured(
-            Analysis,
-            CLASSIFY,
+            WithEvidence if track else Analysis,
+            CLASSIFY + EVIDENCE_PROMPT if track else CLASSIFY,
             {
                 "sentences": rows,
                 "asked": asked,
@@ -180,6 +287,14 @@ def classify(texts, asked, eligible, operation):
         )
     if result.boundary != "supported":
         return {"boundary": result.boundary}
+    evidence = None
+    if track:
+        if ai.provider() == "rules":
+            evidence = judge_sentences(texts[-1], rows)
+        elif isinstance(result, WithEvidence):
+            evidence = judge_sentences(
+                texts[-1], rows, result.evidence_ids.model_dump()
+            )
     selected = next(
         (r for r in rows if r["id"] == result.anchor and r["turn"] == len(texts) - 1),
         None,
@@ -195,7 +310,8 @@ def classify(texts, asked, eligible, operation):
     if operation == "regenerate":
         picks = candidates[-2:] if picks != candidates[-2:] else candidates[-1:]
     return {
-        **result.model_dump(),
+        **result.model_dump(exclude={"evidence_ids"}),
+        "observations": evidence,
         "quote": quote,
         "extract": " ".join(r["text"] for r in picks),
     }

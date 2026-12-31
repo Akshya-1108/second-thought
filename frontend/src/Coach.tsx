@@ -1,3 +1,4 @@
+import { GrowthPanel } from "./Growth";
 import React, { useState } from "react";
 import {
   ArrowLeft,
@@ -32,6 +33,19 @@ export function Coach({
   nav: Nav;
 }) {
   const active = s.guides?.filter((g) => g.status === "active") || [];
+  if (page === "growth" && s.growth_enabled)
+    return (
+      <>
+        <div className="title">
+          <h1>Learner progress</h1>
+          <button className="outline" onClick={() => nav("other")}>
+            <SlidersHorizontal />
+            Edit blueprint
+          </button>
+        </div>
+        <GrowthPanel s={s} nav={nav} />
+      </>
+    );
   if (page !== "home")
     return <Blueprint key={s.version} s={s} run={run} nav={nav} />;
   return (
@@ -41,10 +55,18 @@ export function Coach({
           <h1>Coach dashboard</h1>
           <span className="badge">Alex Morgan</span>
         </div>
-        <button className="outline" onClick={() => nav("other")}>
-          <SlidersHorizontal />
-          Edit blueprint
-        </button>
+        <div className="row flex-wrap">
+          {s.growth_enabled && (
+            <button className="subtle" onClick={() => nav("growth")}>
+              <TrendingUp />
+              View progress
+            </button>
+          )}
+          <button className="outline" onClick={() => nav("other")}>
+            <SlidersHorizontal />
+            Edit blueprint
+          </button>
+        </div>
       </div>
       <div className="coachbanner">
         <div className="row">
@@ -393,6 +415,10 @@ export function Progress({
           Workbench
         </button>
       </div>
+      {s.growth_enabled &&
+        !(s.mode === "independent" && s.current?.state !== "done") && (
+          <GrowthPanel s={s} nav={nav} />
+        )}
       <div className="columns">
         <History s={s} />
         <aside>
