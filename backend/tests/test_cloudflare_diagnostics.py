@@ -47,3 +47,43 @@ def test_transport_failure_safe(monkeypatch, caplog):
         with pytest.raises(httpx.ConnectError):
             ai.structured(ai.Rating, "instruction", {})
     assert "ConnectError" in caplog.text and "private-error" not in caplog.text
+
+
+def test_normalize_copy_pasted_credentials(monkeypatch, caplog):
+    monkeypatch.setenv("CF_API_TOKEN", '  "Bearer secret-token"\n')
+    monkeypatch.setenv("CF_ACCOUNT_ID", " secret-account\n")
+    monkeypatch.setenv("AI_MODEL", " @cf/meta/llama-3.3-70b-instruct-fp8-fast \n")
+    def mock(url, headers, **kwargs):
+        assert url.endswith("/accounts/secret-account/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast")
+        assert headers == {"Authorization": "Bearer secret-token"}
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"result": {"response": {
+            "boundary": "supported", "pattern": "assumption", "card": "evidence",
+            "facts": 1, "alternatives": 0, "uncertainty": 1
+        }}})
+    monkeypatch.setattr(ai.httpx, "post", mock)
+    with caplog.at_level(logging.INFO, logger="uvicorn.error"):
+        result = ai.structured(ai.Rating, "instruction", {})
+    assert result.boundary == "supported" and "normalized configuration field=CF_API_TOKEN" in caplog.text
+    assert "secret-token" not in caplog.text and "secret-account" not in caplog.text
+
+
+def test_invalid_internal_whitespace_fails_safely(monkeypatch, caplog):
+    monkeypatch.setenv("CF_API_TOKEN", "secret\ntoken")
+    def unexpected(*args, **kwargs):
+        pytest.fail("Invalid credential must fail before any upstream request")
+    monkeypatch.setattr(ai.httpx, "post", unexpected)
+    with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+        with pytest.raises(ValueError):
+            ai.structured(ai.Rating, "instruction", {})
+    assert "configuration invalid field=CF_API_TOKEN" in caplog.text
+    assert "secret" not in caplog.text
+
+
+def test_protocol_diagnostic_never_logs_exception_content(monkeypatch, caplog):
+    def mock(url, **kwargs):
+        raise httpx.LocalProtocolError("Illegal header value b'Bearer secret-token\\n'")
+    monkeypatch.setattr(ai.httpx, "post", mock)
+    with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+        with pytest.raises(httpx.LocalProtocolError):
+            ai.structured(ai.Rating, "instruction", {})
+    assert "reason=invalid_header" in caplog.text and "secret-token" not in caplog.text

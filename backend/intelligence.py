@@ -163,14 +163,29 @@ def assess(case, body, choices):
     return structured(Rating, RUBRIC, data)
 
 
+def _cloudflare_config(name, *, bearer=False, default=""):
+    """Normalize copied credentials without logging their values."""
+    raw = os.getenv(name) or default
+    value = raw.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        value = value[1:-1].strip()
+    if bearer and value.lower().startswith("bearer "):
+        value = value[7:].strip()
+    if not value or any(not 33 <= ord(char) <= 126 for char in value):
+        logger.warning("Workers AI configuration invalid field=%s", name)
+        raise ValueError("Workers AI configuration invalid")
+    if value != raw:
+        logger.info("Workers AI normalized configuration field=%s", name)
+    return value
+
+
 def _cloudflare_structured(contract, schema, request, timeout):
     """Call Workers AI without logging private prompts, responses, or credentials."""
-    missing = [key for key in ("CF_ACCOUNT_ID", "CF_API_TOKEN") if not os.getenv(key)]
-    if missing:
-        logger.warning("Workers AI configuration missing: %s", ",".join(missing))
-        raise ValueError("Workers AI configuration incomplete")
-    url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CF_ACCOUNT_ID']}/ai/run/{model()}"
-    headers = {"Authorization": "Bearer " + os.environ["CF_API_TOKEN"]}
+    account = _cloudflare_config("CF_ACCOUNT_ID")
+    token = _cloudflare_config("CF_API_TOKEN", bearer=True)
+    model_id = _cloudflare_config("AI_MODEL", default=model())
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model_id}"
+    headers = {"Authorization": "Bearer " + token}
     fmt = {"type": "json_schema", "json_schema": schema}
     try:
         r = httpx.post(
@@ -180,7 +195,14 @@ def _cloudflare_structured(contract, schema, request, timeout):
             timeout=timeout,
         )
     except httpx.HTTPError as exc:
-        logger.warning("Workers AI transport failure contract=%s type=%s", contract.__name__, type(exc).__name__)
+        reason = "other"
+        if isinstance(exc, httpx.LocalProtocolError):
+            detail = str(exc).lower()
+            if "illegal header value" in detail or "illegal header name" in detail:
+                reason = "invalid_header"
+            elif "illegal request line" in detail or "request target" in detail:
+                reason = "invalid_request_target"
+        logger.warning("Workers AI transport failure contract=%s type=%s reason=%s", contract.__name__, type(exc).__name__, reason)
         raise
     try:
         payload = r.json()
