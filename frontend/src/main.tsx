@@ -19,8 +19,6 @@ import {
   Target,
   ScanSearch,
   UserRound,
-  Moon,
-  Sun,
   Compass,
 } from "lucide-react";
 import { api, storeTokens, sum, method } from "./api";
@@ -38,9 +36,6 @@ import "./experience.css";
 type Task = () => Promise<State>;
 export type Run = (task: Task, message?: string, home?: boolean) => void;
 const media = import.meta.env.VITE_VIDEO_URL || "/walkthrough.mp4";
-type Theme = "dark" | "light";
-const initialTheme: Theme = localStorage.getItem("second-thought-theme") === "light" ? "light" : "dark";
-document.documentElement.dataset.theme = initialTheme;
 
 function DemoGuide({ active, open, toggle, onStep }: {
   active: number;
@@ -112,14 +107,7 @@ function App() {
     [note, tell] = useState(""),
     [code, enter] = useState("");
   const [pairedAssessment, setPairedAssessment] = useState(false);
-  const [theme, setTheme] = useState<Theme>(initialTheme);
   const [guideOpen, setGuideOpen] = useState(true);
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("second-thought-theme", next);
-  }
   const [pairKeys, keys] = useState<Body>({});
   const [provider, prov] = useState(""),
     [slow, delay] = useState(false);
@@ -259,9 +247,6 @@ function App() {
             })}
           </nav>
           <div className="tools">
-            <button className="theme-toggle" onClick={toggleTheme} aria-label={theme === "dark" ? "Use light theme" : "Use dark theme"} title={theme === "dark" ? "Use light theme" : "Use dark theme"}>
-              {theme === "dark" ? <Sun /> : <Moon />}
-            </button>
             {!owner && s && (
               <button
                 className="switch"
