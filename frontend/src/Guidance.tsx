@@ -1,3 +1,4 @@
+import { useDraftGuard } from "./drafts";
 import React, { useState } from "react";
 import {
   Check,
@@ -234,16 +235,32 @@ export function SharedSessions({ s, run }: Props) {
   );
 }
 
+const fieldLabels: Record<string, string> = {
+  focus: "focus",
+  tone: "tone",
+  duration: "duration",
+  priority: "priority",
+  max_questions: "question limit",
+};
 function GuideCard({ s, run, g }: { g: Guide } & Props) {
   const [cfg, set] = useState(g.settings);
+  const [reviewed, confirmReview] = useState(false);
+  const flagged =
+    g.settings.review_fields?.map((k) => fieldLabels[k]).filter(Boolean) ?? [];
+
   const draft = g.status === "draft",
     on = g.status === "active";
   const action = (act: string) => {
-    const { partial, ...settings } = cfg;
+    const { partial, review_fields, ...settings } = cfg;
     save(
       { s, run },
       "guides/" + g.id,
-      { action: act, ...(act === "approve" ? { settings } : {}) },
+      {
+        action: act,
+        ...(act === "approve"
+          ? { settings, ...(partial ? { reviewed } : {}) }
+          : {}),
+      },
       act === "retire" ? "Removed" : "Guidance updated",
     );
   };
@@ -281,14 +298,37 @@ function GuideCard({ s, run, g }: { g: Guide } & Props) {
       {draft ? (
         <>
           {cfg.partial && (
-            <p className="notice">
-              Some instructions could not be mapped. Only the approved settings
-              apply.
+            <p className="notice" role="status">
+              {flagged.length
+                ? "Check the " +
+                  flagged.join(", ") +
+                  ". Your wording and the AI suggestion may differ, or the instruction may be ambiguous."
+                : "Some instructions could not be mapped. Review the settings before approving."}{" "}
+              Only the settings below will apply.
             </p>
           )}
-          <Options s={s} cfg={cfg} set={set} note />
+          <Options
+            s={s}
+            cfg={cfg}
+            set={(next) => {
+              set(next);
+              confirmReview(false);
+            }}
+            note
+          />
+          {cfg.partial && (
+            <label className="checkrow small">
+              <input
+                type="checkbox"
+                checked={reviewed}
+                onChange={(e) => confirmReview(e.target.checked)}
+              />
+              I checked the proposed settings against my note.
+            </label>
+          )}
           <button
             className="primary w-full mt-3"
+            disabled={cfg.partial && !reviewed}
             onClick={() => action("approve")}
           >
             <Check />
@@ -327,6 +367,7 @@ export function Guidance({ s, run }: Props) {
   const [open, toggle] = useState(false),
     [text, set] = useState(""),
     [consent, agree] = useState(false);
+  useDraftGuard(!!text.trim());
   return (
     <section className="panel mb-5">
       <h3>

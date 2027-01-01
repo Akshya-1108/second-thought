@@ -1,3 +1,4 @@
+import { confirmDiscard, useDraftGuard } from "./drafts";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -139,8 +140,12 @@ function App() {
     go(p);
     window.scrollTo(0, 0);
   };
-  const start = (mode: Mode) => run(() => initialize(mode, false), "", true);
-  const swap = () =>
+  const start = (mode: Mode) => {
+    if (confirmDiscard()) run(() => initialize(mode, false), "", true);
+    else show("");
+  };
+  const swap = () => {
+    if (!confirmDiscard()) return show("");
     run(
       async () => {
         storeTokens(
@@ -156,6 +161,7 @@ function App() {
       "",
       true,
     );
+  };
   const confirm = () => {
     if (dialog === "switch") swap();
     else if (dialog === "test") start("independent");
@@ -406,6 +412,7 @@ function App() {
               ) : (
                 <button
                   onClick={() => {
+                    if (!confirmDiscard()) return;
                     sessionStorage.clear();
                     location.reload();
                   }}
@@ -492,6 +499,7 @@ function App() {
               onClick={() =>
                 run(
                   async () => {
+                    if (!confirmDiscard()) return s!;
                     const old = [sessionStorage.token, sessionStorage.owner];
                     sessionStorage.clear();
                     storeTokens({ token: code.trim() });
@@ -586,6 +594,7 @@ function Assessment({
     result = a.disclosures.find((d) => d.kind === "result");
   const [text, set] = useState(""),
     [allow, consent] = useState(s.consent || s.provider === "rules");
+  useDraftGuard(a.state === "open" && !!text.trim());
   return (
     <>
       <div className="title">

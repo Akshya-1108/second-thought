@@ -1,3 +1,4 @@
+import { confirmDiscard, useDraftGuard } from "./drafts";
 import { Confidence, ReasoningTrail, GrowthSharing } from "./Growth";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -94,7 +95,12 @@ export function Reflect({ s, run, busy }: Props) {
                   : "Thought workbench"}
           </h1>
           {list.length > 0 && !assessment && (
-            <button className="badge" onClick={() => browse(!history)}>
+            <button
+              className="badge"
+              onClick={() => {
+                if (confirmDiscard()) browse(!history);
+              }}
+            >
               <History />
               {history ? "Back" : "History"}
             </button>
@@ -402,6 +408,11 @@ function Editor({
       : r?.opening === example
         ? exampleAnswer(q.question)
         : null;
+  const hasText = !!text.trim();
+  useDraftGuard(hasText || live || initial !== null);
+  function skip(action: "skip" | "mismatch") {
+    if (!hasText || confirmDiscard()) change("/responses", { action });
+  }
   function send() {
     if (r) return change("/responses", { action: "answer", text });
     run(
@@ -464,6 +475,7 @@ function Editor({
                 className="subtle"
                 disabled={live}
                 onClick={() => {
+                  if (hasText && text !== sample && !confirmDiscard()) return;
                   exampleUsed(text !== sample);
                   set(text === sample ? "" : sample);
                 }}
@@ -520,9 +532,16 @@ function Editor({
               <button
                 className="subtle"
                 disabled={live}
-                onClick={() => change("/responses", { action: "finish" })}
+                onClick={() =>
+                  change(
+                    "/responses",
+                    hasText
+                      ? { action: "answer_and_finish", text }
+                      : { action: "finish" },
+                  )
+                }
               >
-                Finish early
+                {hasText ? "Save answer and review" : "Finish early"}
               </button>
             ) : (
               <span className="row small muted">
@@ -553,14 +572,14 @@ function Editor({
               <button
                 disabled={live}
                 className="subtle"
-                onClick={() => change("/responses", { action: "mismatch" })}
+                onClick={() => skip("mismatch")}
               >
                 That’s not what I meant
               </button>
               <button
                 disabled={live}
                 className="subtle"
-                onClick={() => change("/responses", { action: "skip" })}
+                onClick={() => skip("skip")}
               >
                 Skip question
               </button>
@@ -636,6 +655,7 @@ function Review({
 }) {
   const [summary, edit] = useState(r.summary),
     [final, rate] = useState<number | null>(null);
+  useDraftGuard(summary !== r.summary || final !== null);
   useEffect(() => edit(r.summary), [r.summary]);
   return (
     <>
@@ -665,7 +685,10 @@ function Review({
             {r.revision < 10 && (
               <button
                 className="subtle"
-                onClick={() => change("/summary/regenerate", {})}
+                onClick={() => {
+                  if (summary === r.summary || confirmDiscard())
+                    change("/summary/regenerate", {});
+                }}
               >
                 <RefreshCw />
                 New draft

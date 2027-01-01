@@ -14,8 +14,8 @@ These are illustrative observations from an automated walkthrough. A learner can
 | Revised prompt | 11 of 12 target labels matched. The risk case was corrected. “Maybe I should consider other possibilities” came back unclear instead of absent. | No credit for the vague intention. Unclear findings stay out of rates. |
 | New walkthrough | A prediction received credit as a named assumption. | Require an explicit premise cue. Added a regression test and recorded the corrected two-decision flow. |
 | Four held-back examples | The model found the assumption and evidence but missed a possible benefit of the smaller company and a delivery delay. | When a local cue conflicts with a model’s negative judgment, exclude that finding as unclear. Never grant a positive result from that disagreement. |
-| Public word cues | The first pass credited “the risk of this choice” without a consequence. After tightening that cue, all 12 development and four additional target labels matched. | Labels remain illustrative. This is a small authored set with narrow English phrasing. |
-| Workers AI | Simulated API replies, including malformed evidence IDs. | No hosted model result is claimed. |
+| Offline word cues | The first pass credited “the risk of this choice” without a consequence. After tightening that cue, all 12 development and four additional target labels matched. | Labels remain illustrative. This is a small authored set with narrow English phrasing. |
+| Workers AI | Live browser checks on fictional reflections, coach notes and independent cases, plus simulated malformed responses. | The model sometimes defaulted to assumptions for one session. The server now checks each setting against explicit phrases and requires confirmation for flagged drafts. |
 
 The revised 12-case run took about 21–43 seconds per model call on this machine, including contention. The recorded walkthrough shortens waits. The rules path has no model latency. These checks are development diagnostics. The additional examples informed the disagreement check and can no longer serve as an independent evaluation set.
 
@@ -61,7 +61,7 @@ The same cases are in [check_models.py](../backend/check_models.py). Tuples list
 - A stronger first draft on a comparable new problem is evidence of practice under the same prompts.
 - A matched pre/post pair without the argument map is a limited check of transfer. Neither a positive result nor a single model score proves durable learning.
 
-The hosted word-cue demonstration does not use these model scores. For example, the phrase “12 instead of 8” originally triggered an alternative explanation. That cue was removed and the first-draft case added to the test suite. Wording can still game a keyword checker.
+The optional offline word-cue mode does not use these model scores. For example, the phrase “12 instead of 8” originally triggered an alternative explanation. That cue was removed and the first-draft case added to the test suite. Wording can still game a keyword checker.
 
 ## Next evaluation
 
