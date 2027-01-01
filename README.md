@@ -6,12 +6,14 @@ A coach can change the question that a learner encounters without sending a mess
 
 ## Try it in two minutes
 
+On phones, open **Show demo guide** for the three shortcuts. The guide collapses after a selection. Switching roles asks before discarding an unsaved draft.
+
 1. In **Workbench**, type “I’m thinking of changing jobs. A bigger company will give me more chances to learn.” Optionally set a confidence rating and start reflecting.
-2. Answer “I assume a larger team automatically gives me more mentoring.” Choose **Continue**, then **Finish early** at the next question. In the reasoning trail, check the sentence, try **This doesn’t fit** and restore it. Confirm the summary.
+2. Answer “I assume a larger team automatically gives me more mentoring.” Choose **Save answer and review** to include that answer and stop. In the reasoning trail, check the sentence, try **This doesn’t fit** and restore it. Confirm the summary.
 3. **Preview growth → Share growth**. Leave the report, transcript and ratings private. **Switch to coach → Progress**. The assumptions row should show 0/1 in the opening and 1/1 after guidance. Expand the question to see its wording. **Review blueprint** lets a coach change the next exercise.
-4. Switch back, start a **New reflection** and type “I am choosing a course. I assume a higher fee means more tutor time.” Finish early, confirm and share growth again. The coach’s opening count becomes 1/2. Withdraw the second approval in the learner workbench. Refresh coach progress to return to 0/1.
-5. To explore a different permission, share a pattern report or transcript. A coach can pin a skill to a shared item. For private notes, try “Explore other perspectives gently for three sessions.” Check the strategy before approving it. Growth alone never exposes a passage.
-6. **Progress → Independent assessment** opens two unfamiliar cases with guided practice in between. Both scores stay hidden until the second answer locks. Leaving the solo assessment deletes that assessment and returns to the saved tour.
+4. Switch back, start a **New reflection** and type “I am choosing a course. I assume a higher fee means more tutor time.” Review the reflection without answering the next question, confirm and share growth again. The coach’s opening count becomes 1/2. Withdraw the second approval in the learner workbench. Refresh coach progress to return to 0/1.
+5. To explore a different permission, share a pattern report or transcript. A coach can pin a skill to a shared item. For private notes, try “Explore other perspectives gently for three sessions.” Check the strategy before approving it. If a setting conflicts with the model or is ambiguous, review the flagged fields and confirm your choices. Growth alone never exposes a passage.
+6. **Progress → Test thinking independently** opens two unfamiliar cases with guided practice in between. Both scores stay hidden until the second answer locks. Leaving the solo assessment deletes that assessment and returns to the saved tour.
 
 **See fictional example** opens a separate four-reflection illustration. It adds nothing to workspace totals. **Try an example** in the editor creates a separate practice group. Use the two typed decisions above to follow one habit within the same group.
 
@@ -24,11 +26,11 @@ For a two-person test, open **How it works → Set up a two-person test**. Check
 | Web | React, TypeScript, Vite, Tailwind CSS, locally bundled fonts, custom SVG illustrations |
 | API | Python, FastAPI, SQLAlchemy, Pydantic and Alembic |
 | Data | Neon PostgreSQL on Render deployment. SQLite for quick local evaluation. |
-| Public demo | Deterministic keyword cues and preapproved cards. See the mode label below the workbench. |
+| Public demo | Cloudflare Workers AI (Llama 3.3 70B) with server-verified quotes and preapproved cards. |
 | Recorded demo | Actual local Ollama inference with Qwen 2.5 7B on fictional input. The captioned capture shortens waits. |
-| Optional hosted inference | Workers AI adapter with server-only credentials. Contract tested with a mocked response. No live Cloudflare result is claimed. |
+| Optional offline practice | Set AI_PROVIDER=rules to use labelled keyword cues without model calls. |
 
-The public rules mode illustrates the interactions, including permissions and progress. It cannot evaluate semantic quality. The two sample scores are fixtures. No participant outcomes are claimed. Free hosting can take about a minute to wake up. The static site and MP4 remain accessible during startup.
+The live model selects exercises, assesses habits and proposes coach settings. The server checks explicit instructions against the proposal. Only the coach can activate it. Keyword mode cannot evaluate semantic quality. The two sample scores are fixtures. No participant outcomes are claimed. Free hosting can take about a minute to wake up. The static site and MP4 remain accessible during startup.
 
 ## Run locally
 
@@ -90,7 +92,7 @@ Open [localhost:5173](http://localhost:5173). The Vite dev proxy sends /api requ
 
 ## Verification
 
-Run `python -m pytest -q` in backend with the environment active and `npm run build` in frontend. Run `python check_models.py` for the six fictional model cases using the configured provider. Run `python check_growth.py` and `python check_growth.py --holdout` with `AI_PROVIDER=rules` or `AI_PROVIDER=ollama` to compare sentence-level findings with the fictional examples. Tests use fresh SQLite files, and the Cloudflare test uses a simulated response. No external paid model is needed for the test suite.
+Run `python -m pytest -q` in backend with the environment active and `npm run build` in frontend. Run `python check_models.py` for the six fictional model cases using the configured provider. Run `python check_growth.py` and `python check_growth.py --holdout` with `AI_PROVIDER=rules` or `AI_PROVIDER=ollama` to compare sentence-level findings with the fictional examples. Tests use fresh SQLite files, and the Cloudflare unit tests use simulated responses. The hosted browser checks are separate. No external paid model is needed for the test suite.
 
 ## Deploy with the free configuration
 

@@ -94,3 +94,10 @@
 @media(max-width: 780px) { .guide-steps { gap: 6px; } .guide-step { padding: 9px; gap: 6px; } .guide-step > svg, .guide-chevron { display: none; } .guide-step-copy small { font-size: 11px; } }
 @media(max-width: 560px) { .demo-guide { margin-top: 15px; padding: 13px; } .demo-guide-heading { align-items: flex-start; flex-wrap: wrap; margin-bottom: 10px; } .demo-guide-heading strong { font-size: 16px; } .guide-actions { margin-left: auto; gap: 5px; } .guide-start { min-height: 34px; padding: 8px; font-size: 11.5px; gap: 4px; } .guide-steps { grid-template-columns: 1fr; } .guide-step { padding: 9px 10px; } .guide-step > svg { display: inline-flex; } .guide-step-copy { grid-template-columns: 1fr; } .top .tools { flex-wrap: nowrap; } .assessment-hint { margin-block: -4px 16px; } }
 @media(max-width: 375px) { .brand { font-size: 14px; }.brand img { width: 24px; } .switch { padding: 6px; } .tools { gap: 4px; } }
+
+@media (max-width: 780px) {
+  .guide-reopen { margin-top: 8px; min-height: 36px; }
+  .demo-guide .guide-step { min-height: 44px; }
+  .journal .endform { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
+  .journal .endform button { min-height: 44px; justify-content: center; }
+}

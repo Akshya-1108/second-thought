@@ -423,3 +423,52 @@ def test_cue_conflict_never_awards_or_penalises(habit, sentence):
         "observed",
         0,
     )
+
+
+def test_save_answer_and_review_once(client):
+    b, a = pair(client)
+    r = start(client, b)
+    for action, text in [
+        ("finish", CLAIM),
+        ("skip", CLAIM),
+        ("mismatch", CLAIM),
+        ("answer_and_finish", "  "),
+    ]:
+        assert edit(client, b, r, action=action, text=text).status_code == 422
+    s = update(client, b, r, action="answer_and_finish", text=CLAIM)
+    assert s["state"] == "summary" and CLAIM in s["summary"]
+    assert len(s["turns"]) == 1 and s["turns"][0]["answer"] == CLAIM
+    assert s["turns"][0]["action"] == "answer"
+    assert edit(client, b, r, action="answer_and_finish", text=CLAIM).status_code == 409
+    s = update(client, b, s, "summary/confirm", summary=s["summary"])
+    assert s["snapshots"]["transcript"]["content"]["turns"][0]["answer"] == CLAIM
+    assert not me(client, a)["shared"]
+    payload = preview(client, b, s)["payload"]
+    assert payload["later"]["assumption"] is True
+
+
+def test_save_and_review_preserves_stop_on_retry(client, monkeypatch):
+    b, _ = pair(client)
+    r = start(client, b)
+    with monkeypatch.context() as patch:
+
+        def timeout(*args):
+            raise ValueError("model unavailable")
+
+        patch.setattr(m, "classify", timeout)
+        failed = update(client, b, r, action="answer_and_finish", text=CLAIM)
+    assert failed["state"] == "unavailable"
+    s = update(client, b, failed, "retry")
+    assert s["state"] == "summary" and len(s["turns"]) == 1
+    assert s["turns"][0]["answer"] == CLAIM
+    assert len([o for o in s["growth"]["observations"] if o["turn"] == 1]) == 4
+
+
+def test_save_and_review_screens_last_answer(client):
+    b, a = pair(client)
+    r = start(client, b)
+    s = update(
+        client, b, r, action="answer_and_finish", text="Should I change my medication?"
+    )
+    assert s["state"] == "blocked" and not s["summary"]
+    assert not me(client, a)["shared"]

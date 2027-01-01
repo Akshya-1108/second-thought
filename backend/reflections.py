@@ -201,6 +201,9 @@ def process(db, pair, r, operation):
     texts = [r.original] + [t.answer for t in items if t.answer]
     asked = [t.card for t in items]
     options = [k for k in eligible(blueprint(db, pair)) if k not in asked]
+    # Persist the stop instruction across a provider retry. Score a final answer
+    # exactly like a normal answer, without consuming a further question or pin.
+    score_turn = operation in ("next", "review")
     r.state = "pending"
     r.operation = operation
     r.revision += 1
@@ -214,7 +217,9 @@ def process(db, pair, r, operation):
         analysis = (
             {"boundary": boundary}
             if boundary
-            else model.classify(texts, asked, options, operation)
+            else model.classify(
+                texts, asked, options, "next" if score_turn else operation
+            )
         )
     except PROVIDER_ERRORS:
         analysis = None
@@ -235,7 +240,7 @@ def process(db, pair, r, operation):
         analysis["cap"] = cap
         r.analysis = analysis
         items = turns(db, r)
-        if model.growth_enabled() and operation == "next":
+        if model.growth_enabled() and score_turn:
             growth.record(db, r, items, findings)
         if operation == "next" and len(items) < cap:
             choose(db, pair, r, items, analysis)
@@ -258,7 +263,7 @@ class Revision(Strict):
 
 
 class Answer(Revision):
-    action: Literal["answer", "skip", "mismatch", "finish"]
+    action: Literal["answer", "answer_and_finish", "skip", "mismatch", "finish"]
     text: str = Field(default="", max_length=800)
 
 
@@ -360,17 +365,20 @@ def respond(rid: str, data: Answer, authorization: str = Auth, db=DB):
     pair, r = editable(db, authorization, rid, data)
     allowed(pair)
     check(r.state == "question" and r.provider == ai.provider())
-    check(bool(data.text) == (data.action == "answer"), "Write an answer or skip.", 422)
+    answering = data.action in ("answer", "answer_and_finish")
+    check(bool(data.text) == answering, "Write an answer or skip.", 422)
     t = turns(db, r)[-1]
     check(not t.action)
-    t.action = data.action
+    t.action = "answer" if answering else data.action
     t.answer = data.text or None
     if data.action == "finish":
         r.state = "summary"
         r.summary = r.analysis["extract"]
         r.revision += 1
         return result(db, pair)
-    return process(db, pair, r, "next")
+    return process(
+        db, pair, r, "review" if data.action == "answer_and_finish" else "next"
+    )
 
 
 @router.post("/reflections/{rid}/retry")
@@ -555,6 +563,7 @@ def interpret(data: Note, authorization: str = Auth, db=DB):
 class Change(Strict):
     action: Literal["approve", "pause", "resume", "retire"]
     settings: model.Strategy | None = None
+    reviewed: bool = False
 
 
 @router.post("/coach/guides/{gid}")
@@ -566,6 +575,11 @@ def change(gid: str, data: Change, authorization: str = Auth, db=DB):
         db.delete(g)
     elif data.action == "approve":
         check(g.note and g.status == "draft" and data.settings)
+        check(
+            not g.settings.get("partial") or data.reviewed,
+            "Check the flagged settings before approving this strategy.",
+            422,
+        )
         g.settings = data.settings.model_dump()
         g.status = "active"
     elif data.action == "pause":

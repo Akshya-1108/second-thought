@@ -348,3 +348,112 @@ def test_private_note_conflict_marks_partial(monkeypatch):
         ),
     )
     assert m.interpret("Focus on overlooked risks.").partial
+
+
+@pytest.mark.parametrize(
+    "note,focus,duration,tone,priority,cap",
+    [
+        ("Check the evidence.", "evidence", "once", "neutral", "normal", 3),
+        (
+            "Explore other perspectives gently for three sessions.",
+            "steelman",
+            "three",
+            "gentle",
+            "normal",
+            3,
+        ),
+        (
+            "Anticipate a risk in every session. Use a direct tone.",
+            "premortem",
+            "ongoing",
+            "direct",
+            "normal",
+            3,
+        ),
+        (
+            "Question the learner's assumptions gently for three sessions.",
+            "assumption",
+            "three",
+            "gentle",
+            "normal",
+            3,
+        ),
+        (
+            "For the next three relevant sessions, gently ask Jordan to check their evidence first. Limit practice to one question.",
+            "evidence",
+            "three",
+            "gentle",
+            "high",
+            1,
+        ),
+        (
+            "Verify facts for 3 sessions, 2 questions. Normal priority.",
+            "evidence",
+            "three",
+            "neutral",
+            "normal",
+            2,
+        ),
+    ],
+)
+def test_note_explicit_settings_override_bad_ai(
+    monkeypatch, note, focus, duration, tone, priority, cap
+):
+    monkeypatch.setenv("AI_PROVIDER", "cloudflare")
+    reply = m.Interpretation(
+        focus="assumption",
+        tone="neutral",
+        priority="normal",
+        duration="once",
+        max_questions=3,
+        partial=False,
+    )
+    monkeypatch.setattr(m.ai, "structured", lambda *args: reply)
+    draft = m.interpret(note)
+    expected = m.Strategy(
+        focus=focus, duration=duration, tone=tone, priority=priority, max_questions=cap
+    )
+    assert (
+        draft.model_dump(include=set(m.Strategy.model_fields)) == expected.model_dump()
+    )
+    assert draft.partial
+    assert set(draft.review_fields) == {
+        k for k, v in expected.model_dump().items() if getattr(reply, k) != v
+    }
+
+
+@pytest.mark.parametrize(
+    "note, field",
+    [
+        ("Consider risks and evidence", "focus"),
+        ("Be gentle but direct about risks", "tone"),
+        ("Verify facts for two sessions", "duration"),
+        ("Avoid alternatives", "focus"),
+        ("Check evidence. Ask four questions", "max_questions"),
+        ("Check assumptions. High priority or normal priority", "priority"),
+    ],
+)
+def test_uncertain_notes_flag_settings(note, field):
+    draft = m.interpret_cues(note)
+    assert draft.partial and field in draft.review_fields
+
+
+def test_server_requires_conflict_review(client):
+    b, a = pair(client)
+    note = "Check evidence and risks. Pick one."
+    g = client.post(COACH + "notes/interpret", headers=a, json={"text": note}).json()[
+        "guides"
+    ][0]
+    assert g["status"] == "draft" and g["settings"]["review_fields"] == ["focus"]
+    url = COACH + "guides/" + g["id"]
+    cfg = {k: g["settings"][k] for k in m.Strategy.model_fields}
+    body = {"action": "approve", "settings": {**cfg, "focus": "evidence"}}
+    assert client.post(url, headers=a, json=body).status_code == 422
+    assert me(client, a)["guides"][0]["status"] == "draft"
+    response = client.post(url, headers=a, json={**body, "reviewed": True})
+    assert response.json()["guides"][0]["settings"] == body["settings"]
+    assert note not in str(me(client, b))
+    assert (
+        first(open_session(client, b))["turns"][0]["question"]
+        == m.QUESTIONS["neutral"]["evidence"]
+    )

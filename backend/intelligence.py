@@ -202,22 +202,48 @@ def _cloudflare_structured(contract, schema, request, timeout):
                 reason = "invalid_header"
             elif "illegal request line" in detail or "request target" in detail:
                 reason = "invalid_request_target"
-        logger.warning("Workers AI transport failure contract=%s type=%s reason=%s", contract.__name__, type(exc).__name__, reason)
+        logger.warning(
+            "Workers AI transport failure contract=%s type=%s reason=%s",
+            contract.__name__,
+            type(exc).__name__,
+            reason,
+        )
         raise
     try:
         payload = r.json()
     except ValueError:
-        logger.warning("Workers AI non-JSON response contract=%s status=%s", contract.__name__, r.status_code)
+        logger.warning(
+            "Workers AI non-JSON response contract=%s status=%s",
+            contract.__name__,
+            r.status_code,
+        )
         r.raise_for_status()
         raise ValueError("Workers AI returned a non-JSON response") from None
     if not isinstance(payload, dict):
-        logger.warning("Workers AI unexpected envelope contract=%s status=%s", contract.__name__, r.status_code)
+        logger.warning(
+            "Workers AI unexpected envelope contract=%s status=%s",
+            contract.__name__,
+            r.status_code,
+        )
         r.raise_for_status()
-        raise ValueError("Workers AI returned an unexpected response envelope")
+        raise TypeError("Workers AI returned an unexpected response envelope")
     if r.is_error or payload.get("success") is False:
         errors = payload.get("errors", [])
-        codes = [e["code"] for e in errors if isinstance(e, dict) and type(e.get("code")) is int] if isinstance(errors, list) else []
-        logger.warning("Workers AI upstream failure contract=%s status=%s codes=%s", contract.__name__, r.status_code, codes)
+        codes = (
+            [
+                e["code"]
+                for e in errors
+                if isinstance(e, dict) and type(e.get("code")) is int
+            ]
+            if isinstance(errors, list)
+            else []
+        )
+        logger.warning(
+            "Workers AI upstream failure contract=%s status=%s codes=%s",
+            contract.__name__,
+            r.status_code,
+            codes,
+        )
         r.raise_for_status()
         raise ValueError("Workers AI reported an upstream failure")
     try:
@@ -228,9 +254,16 @@ def _cloudflare_structured(contract, schema, request, timeout):
             result = json.loads(result)
         validated = contract.model_validate(result)
     except (ValueError, TypeError, KeyError) as exc:
-        logger.warning("Workers AI invalid result contract=%s status=%s type=%s", contract.__name__, r.status_code, type(exc).__name__)
+        logger.warning(
+            "Workers AI invalid result contract=%s status=%s type=%s",
+            contract.__name__,
+            r.status_code,
+            type(exc).__name__,
+        )
         raise
-    logger.info("Workers AI success contract=%s status=%s", contract.__name__, r.status_code)
+    logger.info(
+        "Workers AI success contract=%s status=%s", contract.__name__, r.status_code
+    )
     return validated
 
 

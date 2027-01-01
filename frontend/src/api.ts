@@ -71,6 +71,7 @@ export type Strategy = {
   duration: string;
   max_questions: number;
   partial?: boolean;
+  review_fields?: string[];
 };
 export type Guide = {
   id: string;
