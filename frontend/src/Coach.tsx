@@ -26,11 +26,13 @@ export function Coach({
   run,
   page,
   nav,
+  showAssessment,
 }: {
   s: State;
   run: Run;
   page: string;
   nav: Nav;
+  showAssessment?: () => void;
 }) {
   const active = s.guides?.filter((g) => g.status === "active") || [];
   if (page === "growth" && s.growth_enabled)
@@ -38,11 +40,14 @@ export function Coach({
       <>
         <div className="title">
           <h1>Learner progress</h1>
-          <button className="outline" onClick={() => nav("other")}>
-            <SlidersHorizontal />
-            Edit blueprint
-          </button>
+          <div className="row flex-wrap">
+            <button className="outline" onClick={() => nav("other")}>
+              <SlidersHorizontal /> Edit blueprint
+            </button>
+            {showAssessment && <button className="primary" onClick={showAssessment}><ScanSearch /> Test thinking independently <ArrowRight /></button>}
+          </div>
         </div>
+        {showAssessment && <p className="assessment-hint small muted">Compare two unfamiliar cases without hints, before and after a practice round.</p>}
         <GrowthPanel s={s} nav={nav} />
       </>
     );
@@ -307,6 +312,7 @@ function Blueprint({ s, run, nav }: { s: State; run: Run; nav: Nav }) {
             <Check />
             Approve blueprint
           </button>
+          <p className="small muted mt-3">Applies to future reflections only. The learner receives approved questions, not your private notes.</p>
         </section>
       </div>
     </>
@@ -410,10 +416,10 @@ export function Progress({
     <>
       <div className="title">
         <h1>Your progress</h1>
-        <button className="subtle" onClick={() => nav("home")}>
-          <ArrowLeft />
-          Workbench
-        </button>
+        <div className="row flex-wrap">
+          <button className="subtle" onClick={() => nav("home")}><ArrowLeft /> Workbench</button>
+          {sessionStorage.owner && s.mode !== "independent" && <button className="primary" onClick={() => show("test")}><ScanSearch /> Test thinking independently <ArrowRight /></button>}
+        </div>
       </div>
       {s.growth_enabled &&
         !(s.mode === "independent" && s.current?.state !== "done") && (

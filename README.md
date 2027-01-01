@@ -6,12 +6,14 @@ A coach can change the question that a learner encounters without sending a mess
 
 ## Try it in two minutes
 
+On phones, open **Show demo guide** for the three shortcuts. The guide collapses after a selection. Switching roles asks before discarding an unsaved draft.
+
 1. In **Workbench**, type “I’m thinking of changing jobs. A bigger company will give me more chances to learn.” Optionally set a confidence rating and start reflecting.
 2. Answer “I assume a larger team automatically gives me more mentoring.” Choose **Save answer and review** to include that answer and stop. In the reasoning trail, check the sentence, try **This doesn’t fit** and restore it. Confirm the summary.
 3. **Preview growth → Share growth**. Leave the report, transcript and ratings private. **Switch to coach → Progress**. The assumptions row should show 0/1 in the opening and 1/1 after guidance. Expand the question to see its wording. **Review blueprint** lets a coach change the next exercise.
 4. Switch back, start a **New reflection** and type “I am choosing a course. I assume a higher fee means more tutor time.” Review the reflection without answering the next question, confirm and share growth again. The coach’s opening count becomes 1/2. Withdraw the second approval in the learner workbench. Refresh coach progress to return to 0/1.
 5. To explore a different permission, share a pattern report or transcript. A coach can pin a skill to a shared item. For private notes, try “Explore other perspectives gently for three sessions.” Check the strategy before approving it. If a setting conflicts with the model or is ambiguous, review the flagged fields and confirm your choices. Growth alone never exposes a passage.
-6. **Progress → Independent assessment** opens two unfamiliar cases with guided practice in between. Both scores stay hidden until the second answer locks. Leaving the solo assessment deletes that assessment and returns to the saved tour.
+6. **Progress → Test thinking independently** opens two unfamiliar cases with guided practice in between. Both scores stay hidden until the second answer locks. Leaving the solo assessment deletes that assessment and returns to the saved tour.
 
 **See fictional example** opens a separate four-reflection illustration. It adds nothing to workspace totals. **Try an example** in the editor creates a separate practice group. Use the two typed decisions above to follow one habit within the same group.
 

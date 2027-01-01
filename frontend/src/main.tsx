@@ -20,6 +20,7 @@ import {
   Target,
   ScanSearch,
   UserRound,
+  Compass,
 } from "lucide-react";
 import { api, storeTokens, sum, method } from "./api";
 import type { State, Mode, Body, Notice } from "./api";
@@ -31,10 +32,96 @@ import "@fontsource-variable/manrope";
 import "./style.css";
 import "./reflect.css";
 import "./growth.css";
+import "./experience.css";
 
 type Task = () => Promise<State>;
 export type Run = (task: Task, message?: string, home?: boolean) => void;
 const media = import.meta.env.VITE_VIDEO_URL || "/walkthrough.mp4";
+
+const compactGuide = () => window.matchMedia("(max-width: 780px)").matches;
+
+function DemoGuide({
+  active,
+  open,
+  toggle,
+  onStep,
+}: {
+  active: number;
+  open: boolean;
+  toggle: () => void;
+  onStep: (step: number) => void;
+}) {
+  const steps = [
+    {
+      title: "Configure coach",
+      detail: "Choose the allowed questions.",
+      icon: Target,
+    },
+    {
+      title: "Try a reflection",
+      detail: "Answer a coach-approved question.",
+      icon: NotebookPen,
+    },
+    {
+      title: "Review progress",
+      detail: "See only what the learner shares.",
+      icon: ChartNoAxesCombined,
+    },
+  ];
+  if (!open)
+    return (
+      <button
+        aria-expanded={false}
+        className="guide-reopen subtle"
+        onClick={toggle}
+      >
+        <Compass /> Show demo guide
+      </button>
+    );
+  return (
+    <section className="demo-guide" aria-label="Guided demo">
+      <div className="demo-guide-heading">
+        <div>
+          <span className="eyebrow">
+            <Compass /> Guided demo
+          </span>
+          <strong>One journey. Two perspectives.</strong>
+        </div>
+        <div className="guide-actions">
+          <button className="primary guide-start" onClick={() => onStep(0)}>
+            Start guided demo <ArrowRight />
+          </button>
+          <button
+            className="guide-hide"
+            aria-expanded={true}
+            aria-label="Hide demo guide"
+            onClick={toggle}
+          >
+            <X />
+          </button>
+        </div>
+      </div>
+      <div className="guide-steps">
+        {steps.map(({ title, detail, icon: Icon }, i) => (
+          <button
+            key={title}
+            className={"guide-step" + (i === active ? " active" : "")}
+            aria-current={i === active ? "step" : undefined}
+            onClick={() => onStep(i)}
+          >
+            <span className="guide-number">0{i + 1}</span>
+            <Icon />
+            <span className="guide-step-copy">
+              <strong>{title}</strong>
+              <small>{detail}</small>
+            </span>
+            <ChevronRight className="guide-chevron" />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 async function fetchCurrent() {
   const s: State = await api("/me");
@@ -73,6 +160,15 @@ function App() {
     [note, tell] = useState(""),
     [code, enter] = useState("");
   const [pairedAssessment, setPairedAssessment] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(() => !compactGuide());
+  useEffect(() => {
+    const screen = window.matchMedia("(max-width: 780px)");
+    const collapse = () => {
+      if (screen.matches) setGuideOpen(false);
+    };
+    screen.addEventListener("change", collapse);
+    return () => screen.removeEventListener("change", collapse);
+  }, []);
   const [pairKeys, keys] = useState<Body>({});
   const [provider, prov] = useState(""),
     [slow, delay] = useState(false);
@@ -88,6 +184,7 @@ function App() {
       show("");
       tell(message);
       if (home) {
+        if (compactGuide()) setGuideOpen(false);
         go("home");
         window.scrollTo(0, 0);
       }
@@ -136,31 +233,48 @@ function App() {
   }, [busy, s]);
   const coach = s?.role === "coach",
     owner = !!sessionStorage.owner;
-  const nav = (p: string) => {
+  const navigate = (p: string) => {
+    if (compactGuide()) setGuideOpen(false);
     go(p);
     window.scrollTo(0, 0);
+  };
+  const nav = (p: string) => {
+    if (coach && p !== page && !confirmDiscard()) return;
+    navigate(p);
   };
   const start = (mode: Mode) => {
     if (confirmDiscard()) run(() => initialize(mode, false), "", true);
     else show("");
   };
-  const swap = () => {
+  const swap = (destination = "home") => {
     if (!confirmDiscard()) return show("");
-    run(
-      async () => {
-        storeTokens(
-          await api(
-            "/demo/switch",
-            { role: coach ? "learner" : "coach" },
-            undefined,
-            true,
-          ),
-        );
-        return fetchCurrent();
-      },
-      "",
-      true,
-    );
+    run(async () => {
+      storeTokens(
+        await api(
+          "/demo/switch",
+          { role: coach ? "learner" : "coach" },
+          undefined,
+          true,
+        ),
+      );
+      const next = await fetchCurrent();
+      navigate(destination);
+      return next;
+    }, "");
+  };
+  const demoStep = (step: number) => {
+    if (!owner || s?.mode !== "tour" || busy) return;
+    const needsCoach = step !== 1;
+    const destination =
+      step === 0
+        ? "other"
+        : step === 1
+          ? "home"
+          : s.growth_enabled
+            ? "growth"
+            : "home";
+    if (coach === needsCoach) nav(destination);
+    else swap(destination);
   };
   const confirm = () => {
     if (dialog === "switch") swap();
@@ -289,8 +403,26 @@ function App() {
           </div>
         ) : (
           <fieldset disabled={busy} key={s.role}>
+            {owner && s.mode === "tour" && (
+              <DemoGuide
+                active={
+                  coach ? (page === "growth" ? 2 : 0) : page === "other" ? 2 : 1
+                }
+                open={guideOpen}
+                toggle={() => setGuideOpen(!guideOpen)}
+                onStep={demoStep}
+              />
+            )}
             {coach ? (
-              <Coach s={s} run={run} page={page} nav={nav} />
+              <Coach
+                s={s}
+                run={run}
+                page={page}
+                nav={nav}
+                showAssessment={
+                  owner && s.mode === "tour" ? () => show("test") : undefined
+                }
+              />
             ) : (
               <>
                 <div hidden={page !== "home"}>

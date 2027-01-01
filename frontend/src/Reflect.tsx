@@ -459,7 +459,8 @@ function Editor({
             <div className="question">
               <span className="eyebrow">
                 <Lightbulb />
-                Follow-up {r!.turns.length} of up to {r!.limit || 3}
+                Coach-approved question {r!.turns.length} of up to{" "}
+                {r!.limit || 3}
               </span>
               {q.quote && <blockquote>“{q.quote}”</blockquote>}
               <h2>{q.question}</h2>
@@ -541,7 +542,7 @@ function Editor({
                   )
                 }
               >
-                {hasText ? "Save answer and review" : "Finish early"}
+                {hasText ? "Save answer and review" : "Review my reflection"}
               </button>
             ) : (
               <span className="row small muted">
@@ -561,12 +562,25 @@ function Editor({
                 </>
               ) : (
                 <>
-                  {q ? "Continue" : "Start reflecting"}
+                  {q ? "Save answer & continue" : "Start reflecting"}
                   <ArrowRight />
                 </>
               )}
             </button>
           </div>
+          {!q && (
+            <p className="small muted mt-3">
+              {s.provider === "rules" ? "The demo" : "AI"} will select a
+              question your coach approved. Your draft stays private.
+            </p>
+          )}
+          {q && (
+            <p className="small muted mt-3">
+              {hasText
+                ? "Both options save your answer. Choose review to finish here."
+                : "You can go straight to review without answering this question."}
+            </p>
+          )}
           {q && (
             <div className="row between mt-4">
               <button
@@ -574,14 +588,14 @@ function Editor({
                 className="subtle"
                 onClick={() => skip("mismatch")}
               >
-                That’s not what I meant
+                Question doesn’t fit
               </button>
               <button
                 disabled={live}
                 className="subtle"
                 onClick={() => skip("skip")}
               >
-                Skip question
+                Skip this question
               </button>
             </div>
           )}
