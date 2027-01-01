@@ -1,39 +1,26 @@
-.intro .cards {
-  width: 145px;
-  margin: 0 auto 14px;
-}
-.intro h3 {
-  justify-content: center;
-}
-.intro {
-  text-align: center;
-}
-.intro .hint {
-  margin-bottom: 0;
-}
 .writing {
-  background: #fbfcfb;
-  border-radius: 13px;
-  border: 1px solid #d7dfdb;
-  margin-top: 20px;
+  background: #151515;
+  border-radius: var(--radius);
+  border: 1px solid var(--edge);
+  margin-top: 16px;
 }
 .writing:focus-within {
-  border-color: #267560;
-  box-shadow: 0 0 0 3px #dcefe5;
-  background: white;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px #e5c34626;
+  background: #161616;
 }
 .writing textarea,
 .writing textarea:focus {
   border: 0;
   background: none;
   box-shadow: none;
-  font-size: 17px;
-  line-height: 1.6;
-  padding: 17px 18px 0;
+  font-size: 16px;
+  line-height: 1.55;
+  padding: 15px 17px 0;
 }
 .writing > .row {
   padding: 10px 16px;
-  align-items: end;
+  align-items: center;
 }
 .voice {
   display: flex;
@@ -42,9 +29,11 @@
   flex-wrap: wrap;
 }
 .voice button {
-  background: #e7f1ec;
+  background: #242424;
   padding: 6px 11px;
-  border-radius: 25px;
+  color: var(--copy);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
 }
 .question {
   margin-bottom: 24px;
@@ -52,9 +41,9 @@
   padding-bottom: 24px;
 }
 blockquote {
-  border-left: 3px solid #71af8e;
+  border-left: 3px solid var(--accent);
   padding-left: 16px;
-  color: #365c50;
+  color: var(--copy);
   margin: 17px 0;
   font-size: 17px;
 }
@@ -73,9 +62,10 @@ blockquote {
 .reading b,
 .historyItem small {
   display: block;
-  color: #427564;
+  color: var(--accent);
   font-size: 12px;
-  font-weight: 750;
+  font-family: var(--mono);
+  font-weight: 450;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   margin: 18px 0 5px;
@@ -94,7 +84,7 @@ blockquote {
 .reading > div,
 .guide,
 .sessionLink {
-  margin-top: 20px;
+  margin-top: 16px;
   border-top: 1px solid var(--border);
 }
 .guide,
@@ -110,8 +100,8 @@ blockquote {
   font-size: 14px;
 }
 .paper {
-  background: #f6f7f3;
-  border-radius: 12px;
+  background: var(--surface);
+  border-radius: var(--radius);
   padding: 20px;
 }
 .paper p {
@@ -121,14 +111,14 @@ blockquote {
 .paper.now,
 .notice,
 .pinform {
-  background: #e9f4ee;
+  background: var(--highlight);
 }
 .notice,
 .pinform {
   margin: 14px 0;
   padding: 13px 16px;
-  border-radius: 12px;
-  color: #38594f;
+  border-radius: var(--radius);
+  color: var(--copy);
   font-size: 14px;
 }
 .historyItem {
@@ -143,15 +133,15 @@ blockquote {
   margin-top: 0;
 }
 .danger {
-  color: #9a4a36;
+  color: var(--danger);
 }
 .guideHelp {
   font-size: 13px;
-  color: #46665d;
+  color: var(--muted);
   margin-top: 18px;
 }
 .guideHelp summary {
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
 }
 .guideHelp p {
@@ -188,15 +178,6 @@ aside,
   .writing textarea {
     font-size: 16px;
   }
-  .reflectionHero {
-    padding-bottom: 65px;
-  }
-  .reflectionHero .landscape {
-    width: 53%;
-  }
-  .intro .cards {
-    width: 116px;
-  }
   .journal .endform {
     margin-top: 13px;
     padding-top: 13px;
@@ -204,7 +185,144 @@ aside,
   .journal .endform .subtle {
     justify-content: center;
   }
-  .intro h3 {
-    font-size: 18px;
+}
+
+.voice button:hover {
+  background: #323232;
+}
+.counter {
+  font: 400 12px var(--mono);
+}
+.question {
+  margin-top: 0;
+}
+.paper {
+  border: 1px solid var(--border);
+}
+.paper.now {
+  border-color: var(--gold-line);
+}
+.notice,
+.pinform {
+  border-left: 2px solid var(--accent);
+}
+.pinform .configuration .notice {
+  border: 0;
+}
+.guide {
+  white-space: normal;
+}
+.guide > p {
+  white-space: pre-line;
+}
+.guide .checkrow {
+  font-size: 13px;
+}
+.historyItem:hover {
+  background: var(--surface);
+}
+.journal .endform .subtle {
+  font-weight: 540;
+}
+.editor-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+  padding: 15px var(--pad);
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) var(--pad);
+}
+.steps {
+  color: var(--muted);
+  gap: 14px;
+  font-size: 13px;
+}
+.steps b {
+  width: clamp(20px, 3vw, 48px);
+  border-bottom: 1px dashed #484848;
+}
+.steps i {
+  color: var(--muted);
+  font: 450 11.5px var(--mono);
+  border: 1px solid #393939;
+  background: #171717;
+  padding: 3px 5px;
+  line-height: 1.25;
+}
+.steps i svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.steps .on {
+  color: var(--text);
+}
+.steps .on i {
+  color: var(--accent);
+  border-color: var(--gold-line);
+  background: var(--highlight);
+}
+.steps [aria-current] i {
+  background: var(--accent);
+  color: var(--canvas);
+  border-color: var(--accent);
+}
+@media (max-width: 1100px) {
+  .steps {
+    gap: 10px;
+  }
+  .steps b {
+    width: 20px;
+  }
+  .editor-progress {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 560px) {
+  .steps {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .steps span {
+    gap: 5px;
+  }
+  .steps b {
+    width: 13px;
+  }
+  .steps i {
+    font-size: 10px;
+    padding: 3px;
+  }
+  .editor-progress {
+    padding-block: 12px;
+  }
+  .journal .endform button,
+  .journal .endform .subtle {
+    min-height: 42px;
+    justify-content: center;
+  }
+  .journal .row > .subtle {
+    min-height: 32px;
+  }
+  .writing textarea {
+    padding: 13px 12px 0;
+  }
+  .writing > .row {
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 359px) {
+  .steps b {
+    width: 5px;
+  }
+  .steps {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .journal .row:has(h3) {
+    gap: 3px;
+  }
+  .journal .row h3 svg {
+    display: none;
   }
 }

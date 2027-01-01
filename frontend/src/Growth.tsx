@@ -64,7 +64,10 @@ export function Confidence({
   return (
     <div className="confidence21">
       <div className="row between">
-        <strong>{label}</strong>
+        <strong>
+          {label}
+          {value === null && <span className="optional">Optional</span>}
+        </strong>
         {value == null ? (
           <button className="subtle" onClick={() => set(50)}>
             Set rating
@@ -84,9 +87,7 @@ export function Confidence({
         />
       )}
       <div className="row between small muted">
-        {value === null ? (
-          <span>Optional · Skip by leaving this blank</span>
-        ) : (
+        {value !== null && (
           <>
             <span>0% · Unsure</span>
             <span>100% · Certain</span>

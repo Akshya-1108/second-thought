@@ -112,4 +112,4 @@ Run `python -m pytest -q` in backend with the environment active and `npm run bu
 - backend/growth.py computes the private evidence view, approved projection and progress metrics. frontend/src/Growth.tsx renders review, sharing and progress.
 - backend/db.py and backend/migrations/ define storage and constraints.
 - frontend/src/main.tsx handles access and independent checks. Reflect.tsx, Coach.tsx and Guidance.tsx implement the learner and coach views.
-- frontend/src/Art.tsx contains the original scene and puzzle-card illustrations.
+- frontend/src/Art.tsx draws the dotted terrain and loading indicator. The dark interface uses bundled Inter, Roboto Mono and Chakra Petch.

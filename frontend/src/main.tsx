@@ -25,10 +25,11 @@ import {
 import { api, storeTokens, sum, method } from "./api";
 import type { State, Mode, Body, Notice } from "./api";
 import { Reflect } from "./Reflect";
-import { Cards, Landscape } from "./Art";
+import { Signal, Terrain } from "./Art";
 import { Coach, Progress } from "./Coach";
-import "@fontsource-variable/dm-sans";
-import "@fontsource-variable/manrope";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/roboto-mono";
+import "@fontsource/chakra-petch/latin-600.css";
 import "./style.css";
 import "./reflect.css";
 import "./growth.css";
@@ -55,17 +56,14 @@ function DemoGuide({
     {
       title: "Configure coach",
       detail: "Choose the allowed questions.",
-      icon: Target,
     },
     {
       title: "Try a reflection",
       detail: "Answer a coach-approved question.",
-      icon: NotebookPen,
     },
     {
       title: "Review progress",
       detail: "See only what the learner shares.",
-      icon: ChartNoAxesCombined,
     },
   ];
   if (!open)
@@ -81,28 +79,20 @@ function DemoGuide({
   return (
     <section className="demo-guide" aria-label="Guided demo">
       <div className="demo-guide-heading">
-        <div>
-          <span className="eyebrow">
-            <Compass /> Guided demo
-          </span>
-          <strong>One journey. Two perspectives.</strong>
-        </div>
-        <div className="guide-actions">
-          <button className="primary guide-start" onClick={() => onStep(0)}>
-            Start guided demo <ArrowRight />
-          </button>
-          <button
-            className="guide-hide"
-            aria-expanded={true}
-            aria-label="Hide demo guide"
-            onClick={toggle}
-          >
-            <X />
-          </button>
-        </div>
+        <h3>
+          <Compass /> Guided demo
+        </h3>
+        <button
+          className="guide-hide"
+          aria-expanded={true}
+          aria-label="Hide demo guide"
+          onClick={toggle}
+        >
+          <X />
+        </button>
       </div>
       <div className="guide-steps">
-        {steps.map(({ title, detail, icon: Icon }, i) => (
+        {steps.map(({ title, detail }, i) => (
           <button
             key={title}
             className={"guide-step" + (i === active ? " active" : "")}
@@ -110,7 +100,6 @@ function DemoGuide({
             onClick={() => onStep(i)}
           >
             <span className="guide-number">0{i + 1}</span>
-            <Icon />
             <span className="guide-step-copy">
               <strong>{title}</strong>
               <small>{detail}</small>
@@ -119,6 +108,9 @@ function DemoGuide({
           </button>
         ))}
       </div>
+      <button className="outline guide-start" onClick={() => onStep(0)}>
+        Start guided demo <ArrowRight />
+      </button>
     </section>
   );
 }
@@ -281,6 +273,14 @@ function App() {
     else if (dialog === "test") start("independent");
     else start("tour");
   };
+  const guide = owner && s?.mode === "tour" && (
+    <DemoGuide
+      active={coach ? (page === "growth" ? 2 : 0) : page === "other" ? 2 : 1}
+      open={guideOpen}
+      toggle={() => setGuideOpen(!guideOpen)}
+      onStep={demoStep}
+    />
+  );
   return (
     <>
       <header>
@@ -313,6 +313,7 @@ function App() {
                 <button
                   key={name}
                   disabled={busy}
+                  aria-current={page === target ? "page" : undefined}
                   className={page === target ? "selected" : ""}
                   onClick={() => nav(target)}
                 >
@@ -378,7 +379,7 @@ function App() {
         )}
         {!s ? (
           <div className="loading panel">
-            <Cards />
+            <Signal />
             <h1>
               {error
                 ? "Unable to open workspace"
@@ -403,16 +404,7 @@ function App() {
           </div>
         ) : (
           <fieldset disabled={busy} key={s.role}>
-            {owner && s.mode === "tour" && (
-              <DemoGuide
-                active={
-                  coach ? (page === "growth" ? 2 : 0) : page === "other" ? 2 : 1
-                }
-                open={guideOpen}
-                toggle={() => setGuideOpen(!guideOpen)}
-                onStep={demoStep}
-              />
-            )}
+            {(coach || page !== "home") && guide}
             {coach ? (
               <Coach
                 s={s}
@@ -448,7 +440,12 @@ function App() {
                         )}
                     </>
                   ) : (
-                    <Reflect s={s} run={run} busy={busy} />
+                    <Reflect
+                      s={s}
+                      run={run}
+                      busy={busy}
+                      guide={page === "home" && guide}
+                    />
                   )}
                 </div>
                 {page === "other" && <Progress s={s} show={show} nav={nav} />}
@@ -734,7 +731,7 @@ function Assessment({
         <span className="badge">Independent · No hints</span>
       </div>
       <div className="scenario">
-        <Landscape />
+        <Terrain />
         <div>
           <span className="eyebrow">
             <Flag />

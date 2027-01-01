@@ -18,10 +18,11 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Shuffle,
 } from "lucide-react";
 import { api, method } from "./api";
 import type { Reflection, Report, State, Transcript } from "./api";
-import { Landscape, Cards } from "./Art";
+import { Terrain } from "./Art";
 import type { Run } from "./main";
 
 const example =
@@ -36,14 +37,14 @@ function exampleAnswer(question: string) {
   return "I’m assuming more people means more time with a mentor. That might not be true.";
 }
 const finished = ["confirmed", "blocked", "outside"];
-type Props = { s: State; run: Run; busy: boolean };
+type Props = { s: State; run: Run; busy: boolean; guide?: React.ReactNode };
 export type Change = (
   path: string,
   data?: object,
   message?: string,
   method?: string,
 ) => void;
-export function Reflect({ s, run, busy }: Props) {
+export function Reflect({ s, run, busy, guide }: Props) {
   const list = s.reflections ?? [];
   const [selected, pick] = useState<string | null>(null),
     [history, browse] = useState(false);
@@ -81,45 +82,72 @@ export function Reflect({ s, run, busy }: Props) {
     window.scrollTo(0, 0);
   };
   const idx = !r ? 0 : r.state === "question" ? 1 : 2;
+  const opening = !r && !history;
+  const historyControl = list.length > 0 && !assessment && (
+    <button
+      className="badge"
+      onClick={() => {
+        if (confirmDiscard()) browse(!history);
+      }}
+    >
+      <History />
+      {history ? "Back" : "History"}
+    </button>
+  );
+  const steps = !history && (
+    <div className="steps" aria-label="Reflection steps">
+      {["Describe", "Reflect", "Review"].map((label, i) => (
+        <React.Fragment key={label}>
+          {i > 0 && <b />}
+          <span
+            className={i <= idx ? "on" : ""}
+            aria-current={i === idx ? "step" : undefined}
+          >
+            <i>{i < idx ? <Check /> : "0" + (i + 1)}</i>
+            {label}
+          </span>
+        </React.Fragment>
+      ))}
+    </div>
+  );
   return (
     <>
-      <div className="title">
-        <div className="row">
-          <h1>
-            {history
-              ? "Your reflections"
-              : assessment
-                ? "Guided practice"
-                : r?.state === "confirmed"
-                  ? "Thought diff"
-                  : "Thought workbench"}
-          </h1>
-          {list.length > 0 && !assessment && (
-            <button
-              className="badge"
-              onClick={() => {
-                if (confirmDiscard()) browse(!history);
-              }}
-            >
-              <History />
-              {history ? "Back" : "History"}
-            </button>
-          )}
-        </div>
-        {!history && (
-          <div className="steps">
-            {["Describe", "Reflect", "Review"].map((label, i) => (
-              <React.Fragment key={label}>
-                {i > 0 && <b />}
-                <span className={i <= idx ? "on" : ""}>
-                  <i>{i < idx ? <Check /> : i + 1}</i>
-                  {label}
-                </span>
-              </React.Fragment>
-            ))}
+      {!opening && guide}
+      {opening ? (
+        <section className="work-intro">
+          <Terrain />
+          <div className="intro-copy">
+            <div className="eyebrow">
+              <span className="role-tag">Learner</span>
+              <span aria-hidden="true">/</span>
+              <span>
+                {assessment ? "Guided practice" : "Thought workbench"}
+              </span>
+            </div>
+            <h1>What’s on your mind?</h1>
+            <p>
+              Describe a decision you’re thinking through. Write it as you’d say
+              it.
+            </p>
           </div>
-        )}
-      </div>
+        </section>
+      ) : (
+        <div className="title">
+          <div className="row">
+            <h1>
+              {history
+                ? "Your reflections"
+                : assessment
+                  ? "Guided practice"
+                  : r?.state === "confirmed"
+                    ? "Thought diff"
+                    : "Thought workbench"}
+            </h1>
+            {historyControl}
+          </div>
+          {steps}
+        </div>
+      )}
       {history ? (
         <section className="panel">
           <p className="hint">
@@ -162,7 +190,13 @@ export function Reflect({ s, run, busy }: Props) {
           {!r || r.state === "question" ? (
             <Editor
               key={r ? r.id + r.revision : "start"}
-              {...{ s, run, busy, r, change, onOpen: () => pick(null) }}
+              {...{ s, run, busy, r, change, guide, onOpen: () => pick(null) }}
+              progress={
+                <div className="editor-progress">
+                  {steps}
+                  {historyControl}
+                </div>
+              }
             />
           ) : r.state === "summary" ? (
             <Review key={r.id} {...{ r, busy, change }} />
@@ -392,8 +426,15 @@ function Editor({
   run,
   change,
   busy,
+  guide,
+  progress,
   onOpen,
-}: Props & { onOpen: () => void; r?: Reflection; change: Change }) {
+}: Props & {
+  progress: React.ReactNode;
+  onOpen: () => void;
+  r?: Reflection;
+  change: Change;
+}) {
   const [initial, rate] = useState<number | null>(null),
     [usedExample, exampleUsed] = useState(false);
   const [text, set] = useState(""),
@@ -438,23 +479,9 @@ function Editor({
   }
   return (
     <>
-      {!q && (
-        <div className="scenario reflectionHero">
-          <Landscape />
-          <div>
-            <span className="eyebrow">
-              <NotebookPen />A moment to reflect
-            </span>
-            <h2>What’s on your mind?</h2>
-            <p>
-              Start with a decision you’re turning over. Write it as you’d say
-              it, even if you’re still working it out.
-            </p>
-          </div>
-        </div>
-      )}
-      <div className="columns">
+      <div className={q ? "columns" : "columns opening-grid"}>
         <section className="panel editor journal">
+          {!q && progress}
           {q && (
             <div className="question">
               <span className="eyebrow">
@@ -481,13 +508,14 @@ function Editor({
                   set(text === sample ? "" : sample);
                 }}
               >
+                <Shuffle />
                 {text === sample ? "Clear example" : "Try an example"}
               </button>
             )}
           </div>
           <div className="writing">
             <textarea
-              rows={q ? 4 : 5}
+              rows={4}
               readOnly={live}
               maxLength={limit}
               aria-label={q ? "Your response" : "In your own words"}
@@ -503,17 +531,16 @@ function Editor({
             />
             <div className="row between">
               <Dictation {...{ value: text, set, limit, live, toggle }} />
-              <span className="small muted">
-                {text.length}/{limit}
+              <span className="counter small muted">
+                {text.length} / {limit}
               </span>
             </div>
           </div>
-          {!q && (
+          {!q && (s.provider === "rules" || s.consent) && (
             <p className="small muted mt-3">
-              Use fictional details only.{" "}
-              {s.provider === "rules"
-                ? "This demo uses word cues to select questions."
-                : "You can edit dictated text before sending."}
+              Use fictional details only.
+              {s.provider === "rules" &&
+                " This demo uses word cues to select questions."}
             </p>
           )}
           {!q && s.growth_enabled && <Confidence value={initial} set={rate} />}
@@ -568,12 +595,6 @@ function Editor({
               )}
             </button>
           </div>
-          {!q && (
-            <p className="small muted mt-3">
-              {s.provider === "rules" ? "The demo" : "AI"} will select a
-              question your coach approved. Your draft stays private.
-            </p>
-          )}
           {q && (
             <p className="small muted mt-3">
               {hasText
@@ -600,7 +621,8 @@ function Editor({
             </div>
           )}
         </section>
-        <aside>
+        <aside className="reflect-aside">
+          {!r && guide}
           {r ? (
             <section className="panel">
               <h3>
@@ -610,20 +632,20 @@ function Editor({
               <TranscriptView data={{ ...r, turns: r.turns.slice(0, -1) }} />
             </section>
           ) : (
-            <section className="panel intro">
-              <Cards />
-              <h3>One question at a time</h3>
-              <p className="hint">
-                Your coach approves the questions. You’ll get up to three,
-                chosen around what you write. Stop whenever you like.
+            <div className="asidecopy">
+              <Lightbulb />
+              <p>
+                <strong>One question at a time</strong>
+                {s.provider === "rules" ? "The demo" : "AI"} selects up to three
+                questions your coach approved. Stop whenever you like.
               </p>
-            </section>
+            </div>
           )}
           <div className="asidecopy">
             <EyeOff />
             <p>
-              <strong>You choose what to share</strong>Your coach sees only the
-              items you approve. Your final summary stays yours.
+              <strong>You choose what to share</strong>Your coach sees only what
+              you approve. Your summary stays private.
             </p>
           </div>
         </aside>
